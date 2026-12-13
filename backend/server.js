@@ -32,7 +32,7 @@ app.use(express.json({ limit: "1mb" }));
 const aiRateLimit = rateLimit({ windowMs: 60_000, limit: 8, standardHeaders: true, legacyHeaders: false });
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_VIDEO_MB * 1024 * 1024, files: 1 }
+  limits: { fileSize: MAX_VIDEO_MB * 1024 * 1024, files: 80 }
 });
 
 const ai = () => {
