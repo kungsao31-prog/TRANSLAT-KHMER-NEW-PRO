@@ -75,9 +75,12 @@ h2{color:#00f2fe}
 <label class="pick-video" for="videoFile">📁 ជ្រើសរើសវីដេអូពីទូរស័ព្ទ</label><input type="file" id="videoFile" accept="video/*">
 <div class="video-timeline"><span id="videoCurrent">0:00</span><input id="videoSeek" type="range" min="0" max="100" value="0"><span id="videoDuration">0:00</span></div>
 </div></div>
+<label for="chunkSeconds">កាត់វីដេអូជាកង់ៗដោយស្វ័យប្រវត្តិ</label>
+<select id="chunkSeconds"><option value="60">១ នាទី / កង់</option><option value="120" selected>២ នាទី / កង់</option><option value="180">៣ នាទី / កង់</option><option value="300">៥ នាទី / កង់</option><option value="600">១០ នាទី / កង់</option></select>
+<div id="chunkList" class="hint" style="margin-top:10px;line-height:1.8">កង់វីដេអូដែលកាត់បាន នឹងបង្ហាញនៅទីនេះ។</div>
 <button id="videoTranslateBtn" class="video-run" type="button" onclick="translateVideo()">🌐 បកប្រែសំឡេងវីដេអូជាខ្មែរ</button>
 <a id="downloadDubbedLink" hidden download="TRANSLAT-KHMER-DUBBED.mp4" style="display:block;text-align:center;margin-top:10px;padding:13px;border-radius:14px;background:#16c7a9;color:#062b27;font-weight:800;text-decoration:none">⬇️ ទាញយកវីដេអូ MP4 មានសំឡេងខ្មែរ</a>
-<div class="auto-row"><input id="autoTranslateToggle" type="checkbox" checked><label for="autoTranslateToggle" style="margin:0">ចាប់ផ្ដើមបកប្រែស្វ័យប្រវត្តិ ពេលជ្រើសរើសវីដេអូ</label></div>
+<div class="auto-row"><input id="autoTranslateToggle" type="checkbox" checked><label for="autoTranslateToggle" style="margin:0">កាត់ជាកង់ៗ ហើយបកប្រែអូតូរហូតចប់</label></div>
 <div id="progressPanel" class="progress-panel" aria-live="polite"><div class="progress-head"><strong id="progressLabel">កំពុងផ្ញើវីដេអូ...</strong><span id="progressPercent" class="progress-number">0%</span></div><div class="progress-track"><div id="progressFill" class="progress-fill"></div></div><div id="progressNote" class="progress-note">ភាគរយនេះបង្ហាញការផ្ញើវីដេអូទៅម៉ាស៊ីនមេ។</div></div>
 <div class="switch-row"><label for="videoSubtitleToggle">បង្ហាញចំណងជើងរង (Subtitle)</label><input id="videoSubtitleToggle" type="checkbox" checked></div>
 <div class="switch-row"><label for="videoKhmerVoiceToggle">បើកសំឡេងអានជាភាសាខ្មែរ</label><input id="videoKhmerVoiceToggle" type="checkbox"></div>
@@ -147,84 +150,84 @@ function updateVideoProgress(percent,label,note){
 }
 async function translateVideo(){
  const file=$('videoFile').files?.[0];
- const backend=(localStorage.getItem('tk_new_pro_backend_url')||'').replace(/\/+$/,'');
+ const backend=(localStorage.getItem('tk_new_pro_backend_url')||DEFAULT_BACKEND_URL).replace(/\\/+$/,'');
  const status=$('videoStatus'),btn=$('videoTranslateBtn');
  if(!file){status.textContent='សូមជ្រើសរើសវីដេអូជាមុន។';return;}
- if(!/^https:\/\//i.test(backend)){status.textContent='សូមបញ្ចូល Backend URL រួចចុចរក្សាទុក។';return;}
+ if(!/^https:\\/\\//i.test(backend)){status.textContent='សូមបញ្ចូល Backend URL ត្រឹមត្រូវ។';return;}
  btn.disabled=true;
+ $('downloadDubbedLink').hidden=true;
+ $('chunkList').textContent='កំពុងកាត់វីដេអូជាកង់ៗ...';
  $('subtitle').value='';$('result').value='';$('voiceText').value='';
- updateVideoProgress(0,'កំពុងត្រៀមផ្ញើវីដេអូ','សូមរង់ចាំ...');
- status.textContent='ជំហានទី ១/២៖ កំពុងផ្ញើវីដេអូទៅ AI ដើម្បីស្គាល់សំឡេង និងបកប្រែ។';
- const sendForm=function(path,form,onProgress,responseType){
-  return new Promise((resolve,reject)=>{
-   const xhr=new XMLHttpRequest();
-   xhr.open('POST',backend+path);
-   xhr.setRequestHeader('Accept',responseType==='blob'?'video/mp4':'application/json');
-   if(responseType==='blob')xhr.responseType='blob';
-   xhr.upload.onprogress=function(e){
-    if(e.lengthComputable&&onProgress)onProgress(Math.round(e.loaded/e.total*100));
-   };
-   xhr.onload=function(){
-    if(xhr.status>=200&&xhr.status<300){resolve(responseType==='blob'?xhr.response:xhr.responseText);return;}
-    if(responseType==='blob'&&xhr.response instanceof Blob){
-     xhr.response.text().then(t=>{try{const j=JSON.parse(t);reject(new Error(j.error||('HTTP '+xhr.status)));}catch(e){reject(new Error('HTTP '+xhr.status));}});
-    }else{
-     try{const j=JSON.parse(xhr.responseText||'{}');reject(new Error(j.error||('HTTP '+xhr.status)));}catch(e){reject(new Error('HTTP '+xhr.status));}
-    }
-   };
-   xhr.onerror=()=>reject(new Error('មិនអាចភ្ជាប់ទៅ Backend បានទេ។'));
-   xhr.ontimeout=()=>reject(new Error('ការងារចំណាយពេលយូរពេក។ សូមសាកល្បងវីដេអូខ្លីជាងនេះ។'));
-   xhr.timeout=15*60*1000;
-   xhr.send(form);
-  });
+ updateVideoProgress(0,'កំពុងកាត់វីដេអូ','កំពុងផ្ញើវីដេអូដើមទៅ Backend ដើម្បីកាត់ជាកង់ៗ។');
+ const requestJson=async(path,form)=>{
+  const response=await fetch(backend+path,{method:'POST',body:form});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.ok)throw new Error(data.error||('HTTP '+response.status));
+  return data;
  };
- try{
-  const translateForm=new FormData();
-  translateForm.append('video',file);
-  translateForm.append('sourceLanguage',$('videoSource').value);
-  const translatedText=await sendForm('/api/video/translate',translateForm,p=>{
-   updateVideoProgress(p,'ជំហានទី ១/២៖ ផ្ញើវីដេអូទៅ AI','បានផ្ញើ '+p+'% នៃឯកសារវីដេអូ។');
-  });
-  let data;
-  try{data=JSON.parse(translatedText||'{}');}catch(e){throw new Error('លទ្ធផលពី AI មិនមែនជាទិន្នន័យត្រឹមត្រូវទេ។');}
-  if(!data.ok)throw new Error(data.error||'AI មិនអាចបកប្រែវីដេអូបានទេ។');
+ const translatePart=async(part,index,total)=>{
+  status.textContent='កង់ទី '+(index+1)+'/'+total+'៖ កំពុងបកប្រែសំឡេង និងអក្សរ...';
+  const form=new FormData();form.append('video',part,'chunk-'+(index+1)+'.mp4');form.append('sourceLanguage',$('videoSource').value);
+  const data=await requestJson('/api/video/translate',form);
   const segments=Array.isArray(data.segments)?data.segments:[];
-  if(!segments.length)throw new Error('រកមិនឃើញសំឡេងនិយាយក្នុងវីដេអូនេះទេ។');
-  const getKhmer=seg=>String(seg.translation||seg.khmer||'').trim();
-  const khmer=segments.map(getKhmer).filter(Boolean).join('\n');
-  if(!khmer)throw new Error('AI មិនបានបង្កើតអត្ថបទខ្មែរទេ។');
-  const srt=segments.map((seg,i)=>(i+1)+'\n'+stamp(Number(seg.start)||0)+' --> '+stamp(Number(seg.end)||0)+'\n'+getKhmer(seg)).filter(x=>x.split('\n').length>=3).join('\n\n')+'\n';
-  $('subtitle').value=srt;$('result').value=khmer;$('voiceText').value=khmer;
-  updateVideoProgress(42,'ជំហានទី ១/២៖ បកប្រែបានរួច','បានបកប្រែ '+segments.length+' ឃ្លា។ ឥឡូវកំពុងបង្កើតសំឡេងខ្មែរ និងវីដេអូថ្មី។');
-  status.textContent='ជំហានទី ២/២៖ កំពុងបង្កើតសំឡេងខ្មែរ និងដាក់ចូលក្នុងវីដេអូ។';
+  if(!segments.length)throw new Error('កង់ទី '+(index+1)+' មិនរកឃើញសំឡេងនិយាយទេ។');
+  const khmer=segments.map(x=>String(x.translation||x.khmer||'').trim()).filter(Boolean).join('\n');
+  if(!khmer)throw new Error('កង់ទី '+(index+1)+' មិនមានអត្ថបទខ្មែរទេ។');
   const dubForm=new FormData();
-  dubForm.append('video',file);dubForm.append('segments',JSON.stringify(segments));dubForm.append('visualTexts',JSON.stringify(Array.isArray(data.visualTexts)?data.visualTexts:[]));
-  updateVideoProgress(2,'កំពុងផ្ញើទៅបង្កើតសំឡេងខ្មែរ','កំពុងចាប់ផ្ដើមការងារបង្កើតសំឡេង។');
-  const acceptedText=await sendForm('/api/dub',dubForm,null);
-  let accepted;try{accepted=JSON.parse(acceptedText||'{}');}catch(e){throw new Error('Backend មិនបានផ្ញើ Job ID ត្រឹមត្រូវទេ។');}
-  if(!accepted.ok||!accepted.jobId)throw new Error(accepted.error||'មិនអាចចាប់ផ្ដើមការបង្កើតសំឡេងបានទេ។');
-  let job;const startedAt=Date.now();
-  while(Date.now()-startedAt<15*60*1000){
-   const poll=await fetch(backend+'/api/dub/'+encodeURIComponent(accepted.jobId),{headers:{Accept:'application/json'}});
-   const pollData=await poll.json().catch(()=>({}));
-   if(!poll.ok||!pollData.ok)throw new Error(pollData.error||'មិនអាចពិនិត្យស្ថានភាពការងារបានទេ។');
-   job=pollData;const realProgress=42+Math.round((Math.max(0,Math.min(100,Number(job.progress)||2))*0.58));updateVideoProgress(realProgress,job.stage||'កំពុងបង្កើតសំឡេងខ្មែរ','ជំហានទី ២/២ · ស្ថានភាព៖ '+(job.stage||'កំពុងដំណើរការ'));
+  dubForm.append('video',part,'chunk-'+(index+1)+'.mp4');
+  dubForm.append('segments',JSON.stringify(segments));
+  dubForm.append('visualTexts',JSON.stringify(Array.isArray(data.visualTexts)?data.visualTexts:[]));
+  const accepted=await requestJson('/api/dub',dubForm);
+  const began=Date.now();let job;
+  while(Date.now()-began<30*60*1000){
+   const poll=await fetch(backend+'/api/dub/'+encodeURIComponent(accepted.jobId));
+   const info=await poll.json().catch(()=>({}));
+   if(!poll.ok||!info.ok)throw new Error(info.error||'មិនអាចពិនិត្យស្ថានភាពកង់ទី '+(index+1)+' បានទេ។');
+   job=info;
+   const chunkPercent=Math.max(0,Math.min(100,Number(job.progress)||0));
+   const overall=((index+chunkPercent/100)/total)*100;
+   updateVideoProgress(overall,'កំពុងដំណើរការកង់ទី '+(index+1)+'/'+total,job.stage||'កំពុងបង្កើតសំឡេងខ្មែរ');
    if(job.status==='completed')break;
-   if(job.status==='failed')throw new Error(job.error||'បង្កើតសំឡេងខ្មែរមិនបានទេ។');
+   if(job.status==='failed')throw new Error(job.error||'បង្កើតសំឡេងកង់ទី '+(index+1)+' មិនបានទេ។');
    await new Promise(resolve=>setTimeout(resolve,2000));
   }
-  if(!job||job.status!=='completed')throw new Error('ការងារចំណាយពេលលើស 15 នាទី។ សូមសាកល្បងវីដេអូខ្លីជាងនេះ។');
-  const downloadResponse=await fetch(backend+(job.downloadUrl||('/api/dub/'+accepted.jobId+'/download')));
-  if(!downloadResponse.ok)throw new Error('ទាញយក MP4 មិនបានទេ។');
-  const dubbedBlob=await downloadResponse.blob();
-  if(!dubbedBlob.size||!dubbedBlob.type.includes('video'))throw new Error('ឯកសារដែលទាញយកមិនមែនជា MP4 ត្រឹមត្រូវទេ។');
+  if(!job||job.status!=='completed')throw new Error('កង់ទី '+(index+1)+' ចំណាយពេលយូរពេក។');
+  const response=await fetch(backend+(job.downloadUrl||('/api/dub/'+accepted.jobId+'/download')));
+  if(!response.ok)throw new Error('ទាញយកកង់ទី '+(index+1)+' មិនបានទេ។');
+  const blob=await response.blob();
+  if(!blob.size)throw new Error('កង់ទី '+(index+1)+' ទទេ។');
+  return {blob,khmer,srt:segments.map((seg,i)=>(i+1)+'\n'+stamp(Number(seg.start)||0)+' --> '+stamp(Number(seg.end)||0)+'\n'+String(seg.translation||seg.khmer||'')).join('\n\n')};
+ };
+ try{
+  const splitForm=new FormData();splitForm.append('video',file,file.name);splitForm.append('chunkSeconds',$('chunkSeconds').value);
+  const split=await requestJson('/api/video/split',splitForm);
+  if(!split.chunks?.length)throw new Error('មិនអាចកាត់វីដេអូជាកង់បានទេ។');
+  const total=split.chunks.length,outputs=[],allKhmer=[],allSrt=[];
+  $('chunkList').innerHTML=split.chunks.map((c,i)=>'<div id="chunk-'+i+'" style="padding:7px;margin:5px 0;border:1px solid #42565a;border-radius:9px">⏳ កង់ទី '+(i+1)+'/'+total+' · '+fmtTime(c.duration)+' · រង់ចាំ</div>').join('');
+  for(let i=0;i<total;i++){
+   const chunkResponse=await fetch(backend+'/api/video/split/'+encodeURIComponent(split.splitId)+'/'+i);
+   if(!chunkResponse.ok)throw new Error('យកកង់ទី '+(i+1)+' មកបកប្រែមិនបានទេ។');
+   const chunkBlob=await chunkResponse.blob();
+   const result=await translatePart(chunkBlob,i,total);
+   outputs.push(result.blob);allKhmer.push(result.khmer);allSrt.push(result.srt);
+   const line=$('chunk-'+i);if(line)line.textContent='✅ កង់ទី '+(i+1)+'/'+total+' · បកប្រែ និងបង្កើតសំឡេងរួច';
+   $('result').value=allKhmer.join('\n\n');$('voiceText').value=$('result').value;$('subtitle').value=allSrt.join('\n\n');
+  }
+  status.textContent='កង់ទាំងអស់បានបកប្រែរួច។ កំពុងបញ្ចូលជាវីដេអូ MP4 តែមួយ...';
+  updateVideoProgress(96,'កំពុងបញ្ចូលកង់ទាំងអស់','សូមកុំបិទកម្មវិធី រហូតដល់ MP4 រួចរាល់។');
+  const mergeForm=new FormData();
+  outputs.forEach((blob,i)=>mergeForm.append('videos',blob,'dubbed-'+String(i+1).padStart(3,'0')+'.mp4'));
+  const merged=await fetch(backend+'/api/video/merge',{method:'POST',body:mergeForm});
+  if(!merged.ok){const e=await merged.json().catch(()=>({}));throw new Error(e.error||'បញ្ចូលកង់ជាវីដេអូ MP4 មិនបានទេ។');}
+  const finalBlob=await merged.blob();
+  if(!finalBlob.size)throw new Error('ឯកសារ MP4 ចុងក្រោយទទេ។');
   const oldUrl=$('video').dataset.dubbedUrl;if(oldUrl)URL.revokeObjectURL(oldUrl);
-  const dubbedUrl=URL.createObjectURL(dubbedBlob);$('video').dataset.dubbedUrl=dubbedUrl;
-  $('video').src=dubbedUrl;$('video').style.display='block';$('previewPlaceholder').style.display='none';$('video').load();
-  const downloadLink=$('downloadDubbedLink');if(downloadLink){downloadLink.href=dubbedUrl;downloadLink.hidden=false;}
-  updateVideoProgress(100,'រួចរាល់ 100%','បានបង្កើត MP4 មានសំឡេងខ្មែរ និងអក្សរខ្មែរជំនួសអក្សរចិន '+(Array.isArray(data.visualTexts)?data.visualTexts.length:0)+' កន្លែង។');
-  status.textContent='ជោគជ័យ! វីដេអូថ្មីមានសំឡេងខ្មែរ។ ចុច Play ឬទាញយក MP4។';
-  if($('videoKhmerVoiceToggle').checked)readKhmer(khmer);
+  const finalUrl=URL.createObjectURL(finalBlob);$('video').dataset.dubbedUrl=finalUrl;
+  $('video').src=finalUrl;$('video').style.display='block';$('previewPlaceholder').style.display='none';$('video').load();
+  const link=$('downloadDubbedLink');link.href=finalUrl;link.hidden=false;
+  updateVideoProgress(100,'រួចរាល់ 100%','បានបកប្រែ '+total+' កង់ ហើយបញ្ចូលជាឯកសារ MP4 តែមួយ។');
+  status.textContent='ជោគជ័យ! វីដេអូទាំងមូលបានបកប្រែរួច។ ចុចទាញយក MP4។';
+  if($('videoKhmerVoiceToggle').checked)readKhmer($('result').value);
  }catch(error){
   status.textContent='មានបញ្ហា៖ '+(error.message||'ដំណើរការមិនបាន។');
   $('progressLabel').textContent='ដំណើរការមិនបានជោគជ័យ';
