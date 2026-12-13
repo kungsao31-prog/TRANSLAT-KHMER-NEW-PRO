@@ -8,6 +8,9 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
+import { spawn } from "node:child_process";
+import ffmpegPath from "ffmpeg-static";
+import ffprobe from "ffprobe-static";
 import { createDubbingRouter } from "./dubbing.js";
 
 const app = express();
@@ -135,6 +138,71 @@ Use seconds for timing. Preserve speaker IDs. Visual text boxes must tightly cov
         ? "ប្រព័ន្ធ AI កំពុងមានអ្នកប្រើប្រាស់ច្រើន។ សូមរង់ចាំបន្តិច ហើយចុចសាកល្បងម្ដងទៀត។"
         : (error.message || "បកប្រែវីដេអូមិនបានទេ។")
     });
+  }
+});
+
+
+const splitJobs = new Map();
+function runMedia(command, args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { stdio: ["ignore", "pipe", "pipe"] });
+    let stderr = "";
+    child.stderr.on("data", chunk => { stderr += chunk; });
+    child.on("error", reject);
+    child.on("close", code => code === 0 ? resolve() : reject(new Error((stderr || "FFmpeg failed").slice(-1600))));
+  });
+}
+app.post("/api/video/split", upload.single("video"), async (req, res) => {
+  let dir;
+  try {
+    if (!req.file) return res.status(400).json({ ok: false, error: "សូមជ្រើសរើសវីដេអូ។" });
+    const seconds = Math.max(30, Math.min(600, Number(req.body.chunkSeconds) || 120));
+    dir = await fs.mkdtemp(path.join(os.tmpdir(), "tk-split-"));
+    const input = path.join(dir, "source.mp4");
+    await fs.writeFile(input, req.file.buffer);
+    const probe = await new Promise((resolve, reject) => {
+      const child = spawn(ffprobe.path, ["-v","error","-show_entries","format=duration","-of","json",input]);
+      let out="", err=""; child.stdout.on("data",x=>out+=x); child.stderr.on("data",x=>err+=x);
+      child.on("error",reject); child.on("close",code=>code===0?resolve(out):reject(new Error(err)));
+    });
+    const duration = Number(JSON.parse(probe).format?.duration);
+    if (!Number.isFinite(duration) || duration <= 0) throw new Error("មិនអាចអានរយៈពេលវីដេអូបានទេ។");
+    await runMedia(ffmpegPath, ["-y","-i",input,"-map","0","-c","copy","-f","segment","-segment_time",String(seconds),"-reset_timestamps","1","-segment_format","mp4",path.join(dir,"chunk-%04d.mp4")]);
+    const files = (await fs.readdir(dir)).filter(x=>/^chunk-\\d+\\.mp4$/.test(x)).sort();
+    if (!files.length) throw new Error("មិនអាចកាត់វីដេអូជាកង់បានទេ។");
+    const id = crypto.randomUUID();
+    splitJobs.set(id,{dir,files,createdAt:Date.now()});
+    setTimeout(async()=>{const job=splitJobs.get(id);if(job){splitJobs.delete(id);await fs.rm(job.dir,{recursive:true,force:true}).catch(()=>{});}},60*60*1000);
+    res.json({ok:true,splitId:id,duration,chunkSeconds:seconds,chunks:files.map((name,index)=>({index,name,duration:Math.min(seconds,Math.max(0,duration-index*seconds))}))});
+  } catch(error) {
+    if(dir) await fs.rm(dir,{recursive:true,force:true}).catch(()=>{});
+    res.status(500).json({ok:false,error:error.message||"កាត់វីដេអូមិនបានទេ។"});
+  }
+});
+app.get("/api/video/split/:id/:index", async (req,res) => {
+  const job=splitJobs.get(req.params.id), index=Number(req.params.index);
+  if(!job||!Number.isInteger(index)||index<0||index>=job.files.length) return res.status(404).json({ok:false,error:"រកមិនឃើញកង់វីដេអូនេះទេ។"});
+  res.type("mp4").sendFile(path.join(job.dir,job.files[index]));
+});
+app.post("/api/video/merge", upload.array("videos",80), async (req,res) => {
+  let dir;
+  try {
+    const files=req.files||[];
+    if(files.length<1) return res.status(400).json({ok:false,error:"មិនមានកង់វីដេអូសម្រាប់បញ្ចូលគ្នាទេ។"});
+    dir=await fs.mkdtemp(path.join(os.tmpdir(),"tk-merge-"));
+    const list=[];
+    for(let i=0;i<files.length;i++){
+      const p=path.join(dir,"part-"+String(i).padStart(4,"0")+".mp4");
+      await fs.writeFile(p,files[i].buffer);
+      list.push("file '"+p.replace(/'/g,"'\\''")+"'");
+    }
+    const listPath=path.join(dir,"concat.txt"), output=path.join(dir,"TRANSLAT-KHMER-DUBBED.mp4");
+    await fs.writeFile(listPath,list.join("\\n")+"\\n","utf8");
+    await runMedia(ffmpegPath,["-y","-f","concat","-safe","0","-i",listPath,"-c:v","libx264","-preset","veryfast","-crf","23","-c:a","aac","-b:a","160k","-movflags","+faststart",output]);
+    res.download(output,"TRANSLAT-KHMER-DUBBED.mp4",async()=>{await fs.rm(dir,{recursive:true,force:true}).catch(()=>{});});
+  } catch(error) {
+    if(dir) await fs.rm(dir,{recursive:true,force:true}).catch(()=>{});
+    res.status(500).json({ok:false,error:error.message||"បញ្ចូលកង់វីដេអូមិនបានទេ។"});
   }
 });
 
