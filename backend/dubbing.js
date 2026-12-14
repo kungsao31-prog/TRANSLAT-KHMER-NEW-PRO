@@ -156,23 +156,27 @@ async function runJob(job, videoBuffer, segments, visualTexts, apiKey) {
       height: Math.max(0, Math.min(1, Number(v.height) || 0)),
       text: String(v.translation || "").trim()
     })).filter(v => v.text && v.end > v.start && v.width > 0 && v.height > 0).slice(0, 120);
-    const videoFilters = [];
     if (visual.length) {
       const fontExists = await fs.access(KHMER_FONT).then(() => true).catch(() => false);
       if (!fontExists) throw new Error("មិនទាន់មានពុម្ពអក្សរខ្មែរនៅលើ Render ទេ។ សូមដំឡើង Noto Sans Khmer ឬកំណត់ KHMER_FONT_PATH។");
       const esc = value => String(value).replace(/\\/g, "\\\\").replace(/:/g, "\\:").replace(/'/g, "\\'").replace(/%/g, "\\%");
+      let currentVideo = "0:v";
       for (let i = 0; i < visual.length; i++) {
         const v = visual[i];
         const textFile = path.join(dir, "visual-" + i + ".txt");
         await fs.writeFile(textFile, v.text, "utf8");
         const x = "trunc(iw*" + v.x + ")";
         const y = "trunc(ih*" + v.y + ")";
-        const w = "trunc(iw*" + v.width + ")";
-        const h = "trunc(ih*" + v.height + ")";
-        videoFilters.push("drawbox=x=" + x + ":y=" + y + ":w=" + w + ":h=" + h + ":color=black:t=fill:enable='between(t," + v.start.toFixed(3) + "," + v.end.toFixed(3) + ")'");
-        videoFilters.push("drawtext=fontfile='" + esc(KHMER_FONT) + "':textfile='" + esc(textFile) + "':fontcolor=white:fontsize='max(16,ih*0.035)':x=" + x + "+8:y=" + y + "+max(0,(" + h + "-text_h)/2):box=0:enable='between(t," + v.start.toFixed(3) + "," + v.end.toFixed(3) + ")'");
+        const w = "max(2,trunc(iw*" + v.width + "/2)*2)";
+        const h = "max(2,trunc(ih*" + v.height + "/2)*2)";
+        const base = "vbase" + i, crop = "vcrop" + i, blurred = "vblur" + i;
+        const overlaid = "voverlay" + i, output = i === visual.length - 1 ? "vout" : "vstep" + i;
+        filters.push("[" + currentVideo + "]split=2[" + base + "][" + crop + "]");
+        filters.push("[" + crop + "]crop=w='" + w + "':h='" + h + "':x='" + x + "':y='" + y + "',boxblur=12:2[" + blurred + "]");
+        filters.push("[" + base + "][" + blurred + "]overlay=x='" + x + "':y='" + y + "':enable='between(t," + v.start.toFixed(3) + "," + v.end.toFixed(3) + ")'[" + overlaid + "]");
+        filters.push("[" + overlaid + "]drawtext=fontfile='" + esc(KHMER_FONT) + "':textfile='" + esc(textFile) + "':fontcolor=white:fontsize='max(16,ih*0.035)':x=" + x + "+8:y=" + y + "+max(0,(" + h + "-text_h)/2):box=0:enable='between(t," + v.start.toFixed(3) + "," + v.end.toFixed(3) + ")'[" + output + "]");
+        currentVideo = output;
       }
-      filters.push("[0:v]" + videoFilters.join(",") + "[vout]");
     }
     args.push(
       "-filter_complex", filters.join(";"),
