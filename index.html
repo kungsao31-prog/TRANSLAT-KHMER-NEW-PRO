@@ -47,6 +47,9 @@ h2{color:#00f2fe}
 .visual-box .resize-handle{position:absolute;width:20px;height:20px;right:-8px;bottom:-8px;border-radius:50%;background:#00f2fe;border:2px solid #fff;touch-action:none;cursor:nwse-resize}
 .visual-editor-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.visual-editor-actions button{margin:4px 0 0;padding:11px;font-size:13px}
 @media(max-width:420px){.visual-box .resize-handle{width:24px;height:24px;right:-10px;bottom:-10px}}
+
+/* Single-screen video studio */
+header,footer,.bottom-nav{display:none!important}body{min-height:100dvh;overflow-x:hidden}main{height:100dvh;min-height:100dvh;max-height:100dvh;overflow-y:auto;padding:10px 10px 14px!important;display:flex;flex-direction:column;justify-content:flex-start}.card:not(#dubbed){display:none!important}#dubbed{margin:0;min-height:0;padding:10px;flex:1;display:flex;flex-direction:column;gap:7px;overflow-y:auto;border-radius:20px}.video-card h2{margin:0 0 5px;font-size:15px}.video-toolbar{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:0}.video-toolbar button{min-height:40px;padding:6px 2px;font-size:17px}.video-layout{grid-template-columns:48px minmax(0,1fr);gap:8px}.video-actions{gap:6px}.video-actions button{min-height:48px;font-size:19px;border-radius:13px}.video-screen{width:min(100%,36vh);max-width:100%;height:auto;max-height:42vh;aspect-ratio:9/16;margin:0 auto}.video-screen video{width:100%;height:100%}.pick-video{margin-top:7px;padding:10px 6px}.video-timeline{padding-top:6px}.video-card>label[for=chunkSeconds]{margin:5px 0 2px}.video-card>#chunkSeconds{padding:9px}.video-card>#chunkList{max-height:65px;overflow:auto}.video-run{margin-top:5px!important;min-height:43px}.auto-row{margin-top:3px}.switch-row{padding:7px 2px}.video-card>label,.video-card>.hint{margin-top:5px;margin-bottom:3px}.progress-panel{margin-top:5px;padding:8px}.visual-editor-panel{margin-top:5px;padding:8px}.tool-drawer{display:none;position:relative;max-height:34vh;overflow:auto;margin-top:7px;padding:10px;border:1px solid #00f2fe;border-radius:14px;background:#0e1728;box-shadow:0 6px 18px #0008}.tool-drawer.open{display:block}.tool-drawer>.card{display:block!important;margin:0!important;padding:4px!important;border:0!important;box-shadow:none!important;background:transparent!important}.tool-drawer h2{font-size:14px}.tool-drawer textarea{min-height:62px}.tool-drawer button{padding:9px;margin-top:6px}.tool-drawer-close{position:sticky;top:0;float:right;width:auto;padding:5px 10px;margin:0 0 5px 8px;background:#35424d;color:#fff;z-index:2}.video-toolbar button.active{outline:2px solid #50f3d1;box-shadow:0 0 10px #50f3d177}.video-card .hint{font-size:11px}@media(max-height:740px){.video-screen{max-height:34vh}.video-actions button{min-height:42px}#dubbed{gap:4px}.tool-drawer{max-height:28vh}}
 </style></head>
 <body>
 <header><div class="brand"><div class="brand-mark">🌐</div><div><h1>TRANSLAT KHMER NEW PRO</h1><p>កម្មវិធីបកប្រែភាសា និងវីដេអូជាភាសាខ្មែរ</p></div></div><div class="header-pill">⌄</div></header>
@@ -340,4 +343,23 @@ function makeSRT(){
  }
  const blob=new Blob(['\uFEFF'+srt],{type:'text/plain;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='TRANSLAT-KHMER.srt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+
+// One-screen tool drawer: keep every feature reachable from the video studio.
+(function setupSingleScreenStudio(){
+ const main=document.querySelector('main'),studio=document.getElementById('dubbed');if(!main||!studio)return;
+ const sections=Array.from(main.querySelectorAll(':scope > section.card'));
+ const textCard=sections.find(x=>x.querySelector('#original'));
+ const settingsCard=sections.find(x=>x.querySelector('#apiKey'));
+ const subtitleCard=sections.find(x=>x.querySelector('#subtitle'));
+ const voiceCard=sections.find(x=>x.querySelector('#voiceText'));
+ const drawer=document.createElement('div');drawer.id='toolDrawer';drawer.className='tool-drawer';
+ const close=document.createElement('button');close.type='button';close.className='tool-drawer-close';close.textContent='✕ បិទ';close.onclick=()=>{drawer.classList.remove('open');studio.querySelectorAll('.video-toolbar button').forEach(b=>b.classList.remove('active'));};drawer.appendChild(close);
+ [textCard,subtitleCard,voiceCard,settingsCard].filter(Boolean).forEach(card=>drawer.appendChild(card));
+ const visualPanel=document.getElementById('visualEditorPanel');
+ studio.appendChild(drawer);
+ const buttons=Array.from(studio.querySelectorAll('.video-toolbar button'));
+ const openCard=card=>{if(!card)return;drawer.classList.add('open');const closeBtn=drawer.firstElementChild;[...drawer.children].forEach(el=>{if(el!==closeBtn)el.style.display=el===card?'block':'none';});card.scrollIntoView({block:'nearest',behavior:'smooth'});};
+ const mappings=[textCard,null,subtitleCard,voiceCard,settingsCard];
+ buttons.forEach((button,index)=>{button.type='button';button.setAttribute('aria-label',['បកប្រែអត្ថបទ','កែប្រអប់ព្រិល','ចំណងជើងរង SRT','សាកស្តាប់សំឡេង','កំណត់ Backend'][index]||'ឧបករណ៍');button.onclick=()=>{buttons.forEach(b=>b.classList.remove('active'));button.classList.add('active');if(index===1){drawer.classList.remove('open');if(visualPanel){visualPanel.style.display=visualPanel.style.display==='block'?'none':'block';visualPanel.scrollIntoView({block:'nearest',behavior:'smooth'});}}else{const card=mappings[index];if(drawer.classList.contains('open')&&card&&card.style.display!=='none'){drawer.classList.remove('open');button.classList.remove('active');}else openCard(card);}};});
+})();
 </script></body></html>
