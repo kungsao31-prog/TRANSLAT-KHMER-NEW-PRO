@@ -20,7 +20,7 @@ video{display:block;width:100%;height:100%;object-fit:contain;border-radius:17px
 .video-toolbar{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin:0 0 12px}.video-toolbar button{margin:0;padding:8px 3px;min-height:44px;border-radius:13px;background:#253541;color:#c9fff5;border:1px solid #64727a;font-size:17px}.video-toolbar button:nth-child(2){background:#302444}.video-toolbar button:nth-child(3){background:#263d50}.video-toolbar button:nth-child(4),.video-toolbar button:nth-child(5){background:#087f70;border-color:#41f2d0}
 .video-layout{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;align-items:stretch}.video-actions{display:flex;flex-direction:column;gap:10px;padding-top:3px}.video-actions button{margin:0;min-height:65px;padding:7px 3px;font-size:22px;border-radius:17px;background:#17242b;color:var(--mint);border:1px solid #a1aaa9}
 .video-screen{min-width:0;background:#0b0d19;border:2px solid #27e6d0;border-radius:22px;padding:0;overflow:hidden;aspect-ratio:9/16;display:flex;align-items:center;justify-content:center;position:relative;box-shadow:0 0 13px #1adac044}.video-screen video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.preview-placeholder{padding:18px;text-align:center;color:#c9b8f2;font-weight:800;font-size:17px;line-height:1.7}
-.pick-video{display:block;text-align:center;padding:13px 8px;border-radius:12px;background:#08d6b5;color:#082b29;font-weight:800;font-size:14px;cursor:pointer;margin:12px 0 0}#videoFile{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.pick-video{display:block;text-align:center;padding:13px 8px;border-radius:12px;background:#08d6b5;color:#082b29;font-weight:800;font-size:14px;cursor:pointer;margin:12px 0 0}#videoFile{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;pointer-events:auto}.pick-video{position:relative;overflow:hidden;min-height:48px}
 .video-timeline{display:flex;align-items:center;gap:9px;padding:12px 3px 0;font-size:12px;color:#d7e0e6;font-weight:700}.video-timeline input{flex:1;min-width:0;accent-color:var(--mint)}.video-run{margin-top:13px!important;background:linear-gradient(100deg,#30219a,#21156f)!important;color:#fff!important;border-radius:24px!important;min-height:52px;box-shadow:0 5px 15px #09072d}
 .switch-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 2px;border-bottom:1px solid #493b56}.switch-row label{margin:0;line-height:1.5}.switch-row input{width:48px;height:26px;accent-color:var(--mint)}
 .bottom-nav{position:fixed;z-index:10;bottom:12px;left:50%;transform:translateX(-50%);width:min(92%,590px);display:flex;align-items:center;justify-content:space-around;gap:6px;padding:8px 10px;border-radius:35px;background:#101521ee;border:1px solid #8b8a9a;box-shadow:0 0 0 4px #080b13,0 0 22px #7864ff66;backdrop-filter:blur(12px)}.bottom-nav button{width:auto;min-width:40px;margin:0;padding:10px 12px;background:transparent;color:#f2f3fa;border:0;border-radius:25px;font-size:18px}.bottom-nav button.active{background:var(--mint);color:#073b36;font-size:14px;padding:12px 17px}
@@ -174,7 +174,8 @@ async function translateVideo(){
  const file=$('videoFile').files?.[0];
  const backend=(localStorage.getItem('tk_new_pro_backend_url')||DEFAULT_BACKEND_URL).replace(/\\/+$/,'');
  const status=$('videoStatus'),btn=$('videoTranslateBtn');
- if(!file){status.textContent='សូមជ្រើសរើសវីដេអូជាមុន។';return;}\n if(!Number.isFinite($('video').duration)||$('video').duration<=0){status.textContent='វីដេអូមិនទាន់ផ្ទុក Preview រួចទេ។ សូមរង់ចាំបន្តិច ហើយសាកល្បងម្ដងទៀត។';return;}
+ if(!file){status.textContent='សូមជ្រើសរើសវីដេអូជាមុន។';return;}
+ if(!Number.isFinite($('video').duration)||$('video').duration<=0){status.textContent='វីដេអូមិនទាន់ផ្ទុក Preview រួចទេ។ សូមរង់ចាំបន្តិច ហើយសាកល្បងម្ដងទៀត។';return;}
  if(!/^https:\\/\\//i.test(backend)){status.textContent='សូមបញ្ចូល Backend URL ត្រឹមត្រូវ។';return;}
  btn.disabled=true;
  $('downloadDubbedLink').hidden=true;
@@ -330,9 +331,7 @@ async function copyResult(){const t=$('result').value;if(!t){alert('មិនទ
 // Reliable Android/WebView file selection: preview first; never upload automatically on file pick.
 const videoPicker=$('videoFile');
 const videoPickerLabel=document.querySelector('label[for="videoFile"]');
-if(videoPickerLabel){
- videoPickerLabel.addEventListener('click',()=>{videoPicker.value='';});
-}
+if(videoPickerLabel){videoPicker.addEventListener('click',()=>{videoPicker.value='';});}
 videoPicker.addEventListener('change',function(){
  const f=this.files&&this.files[0];
  if(!f)return;
