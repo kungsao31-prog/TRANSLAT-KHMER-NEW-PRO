@@ -174,7 +174,7 @@ async function translateVideo(){
  const file=$('videoFile').files?.[0];
  const backend=(localStorage.getItem('tk_new_pro_backend_url')||DEFAULT_BACKEND_URL).replace(/\\/+$/,'');
  const status=$('videoStatus'),btn=$('videoTranslateBtn');
- if(!file){status.textContent='សូមជ្រើសរើសវីដេអូជាមុន។';return;}
+ if(!file){status.textContent='សូមជ្រើសរើសវីដេអូជាមុន។';return;}\n if(!Number.isFinite($('video').duration)||$('video').duration<=0){status.textContent='វីដេអូមិនទាន់ផ្ទុក Preview រួចទេ។ សូមរង់ចាំបន្តិច ហើយសាកល្បងម្ដងទៀត។';return;}
  if(!/^https:\\/\\//i.test(backend)){status.textContent='សូមបញ្ចូល Backend URL ត្រឹមត្រូវ។';return;}
  btn.disabled=true;
  $('downloadDubbedLink').hidden=true;
@@ -327,7 +327,40 @@ function speakResult(){readKhmer($('result').value)}
 function speakVoice(){readKhmer($('voiceText').value)}
 function stopVoice(){if('speechSynthesis'in window)speechSynthesis.cancel()}
 async function copyResult(){const t=$('result').value;if(!t){alert('មិនទាន់មានអត្ថបទទេ');return;}try{await navigator.clipboard.writeText(t);alert('ចម្លងបានជោគជ័យ');}catch(e){$('result').select();document.execCommand('copy');alert('បានចម្លងអត្ថបទ');}}
-$('videoFile').addEventListener('change',function(){const f=this.files?.[0];if(!f)return;const v=$('video');if(v.src)URL.revokeObjectURL(v.src);v.src=URL.createObjectURL(f);v.style.display='block';$('previewPlaceholder').style.display='none';v.load();if($('autoTranslateToggle').checked){setTimeout(()=>translateVideo(),250);}});
+// Reliable Android/WebView file selection: preview first; never upload automatically on file pick.
+const videoPicker=$('videoFile');
+const videoPickerLabel=document.querySelector('label[for="videoFile"]');
+if(videoPickerLabel){
+ videoPickerLabel.addEventListener('click',()=>{videoPicker.value='';});
+}
+videoPicker.addEventListener('change',function(){
+ const f=this.files&&this.files[0];
+ if(!f)return;
+ const status=$('videoStatus'),v=$('video');
+ if(!f.type.startsWith('video/')&&!/\\.(mp4|m4v|mov|webm|mkv|3gp|avi)$/i.test(f.name)){
+  status.textContent='ឯកសារនេះមិនមែនជាវីដេអូទេ។ សូមជ្រើសរើស MP4 ឬវីដេអូផ្សេងទៀត។';
+  this.value='';return;
+ }
+ if(v.dataset.sourceUrl)URL.revokeObjectURL(v.dataset.sourceUrl);
+ const url=URL.createObjectURL(f);
+ v.dataset.sourceUrl=url;
+ v.pause();v.removeAttribute('src');v.src=url;v.style.display='block';
+ $('previewPlaceholder').style.display='none';
+ $('videoCurrent').textContent='0:00';$('videoDuration').textContent='កំពុងផ្ទុក...';
+ status.textContent='បានជ្រើសរើស៖ '+f.name+' ('+(f.size/1024/1024).toFixed(1)+' MB)។ កំពុងបើក Preview...';
+ v.load();
+});
+$('video').addEventListener('loadedmetadata',()=>{
+ const v=$('video');
+ $('videoDuration').textContent=fmtTime(v.duration);
+ $('videoSeek').max=Number.isFinite(v.duration)?v.duration:100;
+ $('videoStatus').textContent='Preview រួចរាល់។ ចុច «បកប្រែសំឡេងវីដេអូជាខ្មែរ» ដើម្បីចាប់ផ្ដើមបកប្រែ។';
+});
+$('video').addEventListener('error',()=>{
+ const e=$('video').error;
+ $('videoStatus').textContent='មិនអាចបើក Preview វីដេអូនេះបានទេ។ សូមសាកល្បង MP4 (H.264/AAC)។'+(e?' កូដកំហុស៖ '+e.code:'');
+});
+
 function fmtTime(seconds){if(!Number.isFinite(seconds))return '0:00';const m=Math.floor(seconds/60),s=Math.floor(seconds%60);return m+':'+String(s).padStart(2,'0');}
 $('video').addEventListener('loadedmetadata',()=>{$('videoDuration').textContent=fmtTime($('video').duration);$('videoSeek').max=$('video').duration||100;});
 $('video').addEventListener('timeupdate',()=>{$('videoCurrent').textContent=fmtTime($('video').currentTime);$('videoSeek').value=$('video').currentTime;});
