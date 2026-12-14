@@ -1,4 +1,16 @@
 services:
+  # Frontend: serve the Vite app at the public website URL.
+  - type: web
+    name: translat-khmer-new-pro-web
+    runtime: static
+    buildCommand: npm install && npm run build
+    staticPublishPath: ./dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+
+  # Backend API: keep the separate Docker service and health endpoint.
   - type: web
     name: translat-khmer-new-pro-api
     runtime: docker
