@@ -38,6 +38,15 @@ h2{color:#00f2fe}
 .video-run{background:linear-gradient(135deg,#00f2fe,#4facfe)!important;color:#0c0f1d!important}
 .bottom-nav{background:#151932ee;border-color:rgba(0,242,254,.35)}
 @media(max-width:480px){header{margin-top:0;border-radius:0}main{padding-left:10px;padding-right:10px}}
+
+.visual-editor-panel{display:none;margin-top:10px;padding:12px;border:1px solid #00f2fe;border-radius:14px;background:#101b2b}
+.visual-editor-panel strong{color:#50f3d1}.visual-editor-hint{font-size:12px;color:#c7d5df;line-height:1.6;margin:5px 0 8px}
+.visual-overlay-layer{position:absolute;inset:0;z-index:5;pointer-events:none;overflow:hidden}
+.visual-box{position:absolute;min-width:24px;min-height:18px;border:2px solid #ffdc55;background:rgba(10,12,18,.42);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);color:#fff;font-size:clamp(9px,2.4vw,14px);font-weight:800;text-shadow:0 1px 3px #000;display:flex;align-items:center;justify-content:center;text-align:center;padding:2px;touch-action:none;pointer-events:auto;user-select:none;cursor:move}
+.visual-box.selected{border-color:#00f2fe;box-shadow:0 0 0 2px #00f2fe66}
+.visual-box .resize-handle{position:absolute;width:20px;height:20px;right:-8px;bottom:-8px;border-radius:50%;background:#00f2fe;border:2px solid #fff;touch-action:none;cursor:nwse-resize}
+.visual-editor-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.visual-editor-actions button{margin:4px 0 0;padding:11px;font-size:13px}
+@media(max-width:420px){.visual-box .resize-handle{width:24px;height:24px;right:-10px;bottom:-10px}}
 </style></head>
 <body>
 <header><div class="brand"><div class="brand-mark">🌐</div><div><h1>TRANSLAT KHMER NEW PRO</h1><p>កម្មវិធីបកប្រែភាសា និងវីដេអូជាភាសាខ្មែរ</p></div></div><div class="header-pill">⌄</div></header>
@@ -71,7 +80,12 @@ h2{color:#00f2fe}
 <button type="button" onclick="const v=document.getElementById('video');v.currentTime=0">⟳</button>
 <button type="button" onclick="document.getElementById('videoSubtitleToggle').click()">✧</button>
 </div><div>
-<div class="video-screen"><div class="preview-placeholder" id="previewPlaceholder">9:16 Video Preview<br><span style="font-size:13px;font-weight:500">(ជ្រើសរើសវីដេអូដើម្បីមើល Preview)</span></div><video id="video" controls playsinline style="display:none"></video></div>
+<div class="video-screen" id="videoScreen"><div class="preview-placeholder" id="previewPlaceholder">9:16 Video Preview<br><span style="font-size:13px;font-weight:500">(ជ្រើសរើសវីដេអូដើម្បីមើល Preview)</span></div><video id="video" controls playsinline style="display:none"></video><div id="visualOverlayLayer" class="visual-overlay-layer"></div></div>
+<div id="visualEditorPanel" class="visual-editor-panel">
+<strong>🖌 កែប្រអប់ព្រិលអក្សរចិន</strong>
+<div class="visual-editor-hint">ចុចប្រអប់ពណ៌លឿង រួចអូសដើម្បីប្តូរទីតាំង។ អូសចំណុចមូលពណ៌ខៀវនៅជ្រុង ដើម្បីបង្រួម ឬពង្រីក។ ការកែប្រែនេះនឹងប្រើក្នុង MP4 ចុងក្រោយ។</div>
+<div class="visual-editor-actions"><button type="button" class="gray" onclick="resetVisualBoxes()">↺ កំណត់ដើម</button><button type="button" class="green" id="visualEditorContinue" onclick="finishVisualEditing()">✓ បញ្ជាក់ និងបន្ត</button></div>
+</div>
 <label class="pick-video" for="videoFile">📁 ជ្រើសរើសវីដេអូពីទូរស័ព្ទ</label><input type="file" id="videoFile" accept="video/*">
 <div class="video-timeline"><span id="videoCurrent">0:00</span><input id="videoSeek" type="range" min="0" max="100" value="0"><span id="videoDuration">0:00</span></div>
 </div></div>
@@ -108,6 +122,11 @@ h2{color:#00f2fe}
 <script>
 const $=id=>document.getElementById(id);
 const DEFAULT_BACKEND_URL='https://translat-khmer-new-pro-api.onrender.com';
+let activeVisualTexts=[];
+let originalVisualTexts=[];
+let visualEditResolver=null;
+let selectedVisualIndex=-1;
+let visualFrameRect=null;
 loadSettings();
 async function translateText(){
  const input=$('original').value.trim(),lang=$('source').value,status=$('status'),btn=$('translateBtn');
@@ -173,10 +192,22 @@ async function translateVideo(){
   if(!segments.length)throw new Error('កង់ទី '+(index+1)+' មិនរកឃើញសំឡេងនិយាយទេ។');
   const khmer=segments.map(x=>String(x.translation||x.khmer||'').trim()).filter(Boolean).join('\n');
   if(!khmer)throw new Error('កង់ទី '+(index+1)+' មិនមានអត្ថបទខ្មែរទេ។');
+  let visualTexts=Array.isArray(data.visualTexts)?data.visualTexts.map(v=>({...v})): [];
+  if(visualTexts.length){
+   const sourceVideo=$('video');
+   const chunkStart=index*Number($('chunkSeconds').value||120);
+   if(Number.isFinite(sourceVideo.duration))sourceVideo.currentTime=Math.min(chunkStart,Math.max(0,sourceVideo.duration-0.1));
+   activeVisualTexts=visualTexts.map(v=>({...v}));
+   originalVisualTexts=visualTexts.map(v=>({...v}));
+   renderVisualEditor(activeVisualTexts);
+   status.textContent='រកឃើញអក្សរលើវីដេអូ។ សូមអូស/ប្តូរទំហំប្រអប់ព្រិល រួចចុច «បញ្ជាក់ និងបន្ត»។';
+   await waitForVisualEditing();
+   visualTexts=activeVisualTexts.map(v=>({...v}));
+  }
   const dubForm=new FormData();
   dubForm.append('video',part,'chunk-'+(index+1)+'.mp4');
   dubForm.append('segments',JSON.stringify(segments));
-  dubForm.append('visualTexts',JSON.stringify(Array.isArray(data.visualTexts)?data.visualTexts:[]));
+  dubForm.append('visualTexts',JSON.stringify(visualTexts));
   const accepted=await requestJson('/api/dub',dubForm);
   const began=Date.now();let job;
   while(Date.now()-began<30*60*1000){
@@ -234,6 +265,60 @@ async function translateVideo(){
   $('progressNote').textContent=error.message||'សូមពិនិត្យ Backend និង Render Logs។';
  }finally{btn.disabled=false;}
 }
+
+function getVideoFrameRect(){
+ const screen=$('videoScreen'),video=$('video'),r=screen.getBoundingClientRect();
+ const vw=video.videoWidth||r.width, vh=video.videoHeight||r.height;
+ const scale=Math.min(r.width/vw,r.height/vh),width=vw*scale,height=vh*scale;
+ return {left:(r.width-width)/2,top:(r.height-height)/2,width,height};
+}
+function renderVisualEditor(items){
+ const layer=$('visualOverlayLayer'),panel=$('visualEditorPanel');
+ layer.innerHTML='';panel.style.display=items.length?'block':'none';
+ visualFrameRect=getVideoFrameRect();
+ items.forEach((item,index)=>{
+  const box=document.createElement('div');box.className='visual-box'+(index===selectedVisualIndex?' selected':'');box.dataset.index=String(index);
+  box.textContent=item.translation||item.original||'ព្រិល';
+  box.style.left=(visualFrameRect.left+item.x*visualFrameRect.width)+'px';
+  box.style.top=(visualFrameRect.top+item.y*visualFrameRect.height)+'px';
+  box.style.width=Math.max(24,item.width*visualFrameRect.width)+'px';
+  box.style.height=Math.max(18,item.height*visualFrameRect.height)+'px';
+  const handle=document.createElement('span');handle.className='resize-handle';box.appendChild(handle);
+  box.addEventListener('pointerdown',startVisualPointer);
+  handle.addEventListener('pointerdown',startVisualPointer);
+  layer.appendChild(box);
+ });
+}
+function startVisualPointer(event){
+ event.preventDefault();event.stopPropagation();
+ const box=event.currentTarget.classList.contains('visual-box')?event.currentTarget:event.currentTarget.parentElement;
+ const index=Number(box.dataset.index),resize=event.target.classList.contains('resize-handle');
+ selectedVisualIndex=index;
+ const startX=event.clientX,startY=event.clientY,item={...activeVisualTexts[index]},frame=getVideoFrameRect();
+ box.classList.add('selected');
+ try{event.currentTarget.setPointerCapture(event.pointerId)}catch(_){}
+ const move=e=>{
+  const dx=(e.clientX-startX)/Math.max(1,frame.width),dy=(e.clientY-startY)/Math.max(1,frame.height);
+  const next={...item};
+  if(resize){next.width=Math.max(.025,Math.min(1-item.x,item.width+dx));next.height=Math.max(.02,Math.min(1-item.y,item.height+dy));}
+  else{next.x=Math.max(0,Math.min(1-item.width,item.x+dx));next.y=Math.max(0,Math.min(1-item.height,item.y+dy));}
+  activeVisualTexts[index]=next;renderVisualEditor(activeVisualTexts);
+ };
+ const stop=()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',stop);window.removeEventListener('pointercancel',stop);};
+ window.addEventListener('pointermove',move);window.addEventListener('pointerup',stop);window.addEventListener('pointercancel',stop);
+}
+function waitForVisualEditing(){
+ return new Promise(resolve=>{visualEditResolver=resolve;$('visualEditorPanel').style.display='block';});
+}
+function finishVisualEditing(){
+ $('visualEditorPanel').style.display='none';$('visualOverlayLayer').innerHTML='';
+ if(visualEditResolver){const done=visualEditResolver;visualEditResolver=null;done();}
+}
+function resetVisualBoxes(){
+ activeVisualTexts=originalVisualTexts.map(v=>({...v}));renderVisualEditor(activeVisualTexts);
+}
+window.addEventListener('resize',()=>{if($('visualEditorPanel')?.style.display==='block'&&activeVisualTexts.length)renderVisualEditor(activeVisualTexts);});
+
 function readKhmer(t){if(!t.trim()){alert('សូមបញ្ចូលអត្ថបទជាមុន');return;}if(!('speechSynthesis'in window)){alert('ទូរស័ព្ទនេះមិនគាំទ្រសំឡេងអានទេ។');return;}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='km-KH';u.rate=.85;speechSynthesis.speak(u);}
 function speakResult(){readKhmer($('result').value)}
 function speakVoice(){readKhmer($('voiceText').value)}
