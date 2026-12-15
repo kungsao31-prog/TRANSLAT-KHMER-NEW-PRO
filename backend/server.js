@@ -90,8 +90,8 @@ app.post("/api/video/translate", aiRateLimit, upload.single("video"), async (req
       }
       if (state !== "ACTIVE") throw new Error("Gemini មិនអាចត្រៀមឯកសារវីដេអូបានទេ។ សូមសាកល្បងវីដេអូខ្លីជាងនេះ។");
       const language = String(req.body.sourceLanguage || "auto").slice(0, 30);
-      const prompt = `Listen carefully to the dialogue in this video. Source language: ${language}.
-Transcribe every spoken line and translate it into natural, complete, conversational Khmer.
+      const prompt = `Listen carefully to the dialogue in this video. Source language: ${language}. If the source language is auto, identify it from the speech before transcribing.
+Transcribe every spoken line and translate it into fluent, natural Cambodian Khmer as people actually speak in everyday conversation. Preserve the meaning, context, emotion, humor, and speaker intent. Avoid stiff word-for-word translation, unnatural formal wording, and unnecessary extra words. Keep each Khmer line concise and easy to understand for voice dubbing.
 Identify speakers by their audible voice, not by names or visual appearance. Assign a stable speakerId ("speaker_1", "speaker_2", etc.) to each distinct voice and reuse that ID whenever the same person speaks again.
 For each speaker, classify the audible voice gender as exactly "female", "male", or "unknown". Do not guess when the voice is genuinely unclear.
 Also inspect visible on-screen Chinese text (burned-in subtitles, labels, signs). For each visible text region, detect its time range and bounding box as normalized x,y,width,height coordinates from 0 to 1 relative to the full frame, and translate it into Khmer. Do not confuse scene objects or spoken dialogue with visible text.
