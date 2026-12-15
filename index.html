@@ -351,11 +351,14 @@ async function processVideoQueue(files){
 // Android/WebView file picker: preview the first video, then process the full queue.
 const videoPicker=$('videoFile');
 const videoPickerLabel=document.querySelector('label[for="videoFile"]');
-if(videoPickerLabel){videoPicker.addEventListener('click',()=>{videoPicker.value='';});}
-videoPicker.addEventListener('change',function(){
- const files=Array.from(this.files||[]);
+if(videoPickerLabel){videoPicker.addEventListener('click',()=>{videoPicker.value='';videoPicker.dataset.handledSelection='';});}
+function handleVideoPickerSelection(){
+ const files=Array.from(videoPicker.files||[]);
  const f=files[0];
  if(!f)return;
+ const selectionKey=[f.name,f.size,f.lastModified].join(':');
+ if(videoPicker.dataset.handledSelection===selectionKey)return;
+ videoPicker.dataset.handledSelection=selectionKey;
  autoTranslateStartedForFile=null;
  const queue=$('videoQueueList');
  if(queue)queue.innerHTML=files.map((file,index)=>'<div data-queue-index="'+index+'" style="padding:6px;margin:4px 0;border:1px solid #42565a;border-radius:8px">⏳ '+(index+1)+'/'+files.length+' · '+file.name+' · រង់ចាំ</div>').join('');
@@ -374,18 +377,21 @@ videoPicker.addEventListener('change',function(){
   status.textContent='Android មិនអាចអានទំហំឯកសារនេះបានទេ។ សូមបើកកម្មវិធី Files ហើយជ្រើសរើសវីដេអូម្ដងទៀត ឬចម្លងវីដេអូទៅថត Download។';
   this.value='';return;
  }
- if(v.dataset.sourceUrl)URL.revokeObjectURL(v.dataset.sourceUrl);
- const url=URL.createObjectURL(f);
- v.dataset.sourceUrl=url;
- v.pause();v.removeAttribute('src');v.src=url;v.style.display='block';
- $('previewPlaceholder').style.display='none';
- $('videoCurrent').textContent='0:00';$('videoDuration').textContent='កំពុងផ្ទុក...';
- status.textContent='បានជ្រើសរើស៖ '+f.name+' ('+(f.size/1024/1024).toFixed(1)+' MB)។ កំពុងបើក Preview...';
- v.load();
+ try{
+  if(v.dataset.sourceUrl)URL.revokeObjectURL(v.dataset.sourceUrl);
+  const url=URL.createObjectURL(f);v.dataset.sourceUrl=url;
+  v.pause();v.removeAttribute('src');v.setAttribute('src',url);v.style.display='block';
+  $('previewPlaceholder').style.display='none';
+  $('videoCurrent').textContent='0:00';$('videoDuration').textContent='កំពុងផ្ទុក...';
+  status.textContent='បានជ្រើសរើស៖ '+f.name+' ('+(f.size/1024/1024).toFixed(1)+' MB)។ កំពុងបើក Preview...';
+  v.load();
+ }catch(previewError){v.style.display='none';$('previewPlaceholder').style.display='block';$('previewPlaceholder').textContent='បានជ្រើសរើស '+f.name+' ប៉ុន្តែមិនអាចបើក Preview បានទេ។ សូមសាកល្បង MP4 H.264។';status.textContent='បើក Preview មិនបាន៖ '+(previewError.message||previewError);}
  // Start the backend workflow immediately after selection. Do not wait for loadedmetadata:
  // some Android document providers/WebViews cannot report local preview duration reliably.
  startAutoTranslationForSelection(files);
-});
+}
+videoPicker.addEventListener('change',handleVideoPickerSelection);
+videoPicker.addEventListener('input',handleVideoPickerSelection);
 function startAutoTranslationForSelection(files){
  const selected=Array.from(files||[]);
  if(!$('autoTranslateToggle').checked||!selected.length||autoTranslateStartedForFile===selected[0])return;
@@ -402,8 +408,10 @@ $('video').addEventListener('loadedmetadata',()=>{
  $('videoStatus').textContent='Preview រួចរាល់។';
  startAutoTranslationForSelection($('videoFile').files);
 });
+$('video').addEventListener('loadeddata',()=>{$('video').style.display='block';$('previewPlaceholder').style.display='none';});
 $('video').addEventListener('error',()=>{
- const e=$('video').error;
+ const e=$('video').error;$('video').style.display='none';$('previewPlaceholder').style.display='block';
+ $('previewPlaceholder').textContent='មិនអាចបើក Preview វីដេអូនេះបានទេ។ សូមសាកល្បង MP4 (H.264/AAC)។'+(e?' កូដ៖ '+e.code:'');
  $('videoStatus').textContent='មិនអាចបើក Preview វីដេអូនេះបានទេ។ សូមសាកល្បង MP4 (H.264/AAC)។'+(e?' កូដកំហុស៖ '+e.code:'');
 });
 
