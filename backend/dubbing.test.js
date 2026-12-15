@@ -26,16 +26,16 @@ test("makeSpeech sends transcript as speech text and saves the complete WAV resp
 
   try {
     globalThis.fetch = async (url, options) => {
-      assert.equal(url, "https://generativelanguage.googleapis.com/v1beta/interactions");
+      assert.equal(url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent");
       assert.equal(options.headers["x-goog-api-key"], "test-key");
       const request = JSON.parse(options.body);
-      assert.equal(request.model, "gemini-3.8-flash-tts");
-      assert.equal(request.input[0].content[0].text, "សួស្តី");
-      assert.equal(request.input[0].content[0].annotations[0].type, "speech_metadata");
-      assert.equal(request.response_format.type, "audio");
-      return new Response(JSON.stringify({ output_audio: { data: wav.toString("base64") } }), {
-        status: 200, headers: { "Content-Type": "application/json" }
-      });
+      assert.equal(request.contents[0].role, "user");
+      assert.equal(request.contents[0].parts[0].text, "សួស្តី");
+      assert.deepEqual(request.generationConfig.responseModalities, ["AUDIO"]);
+      assert.equal(request.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName, "Kore");
+      return new Response(JSON.stringify({
+        candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/wav", data: wav.toString("base64") } }] } }]
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
     };
 
     await makeSpeech("សួស្តី", "test-key", output);
