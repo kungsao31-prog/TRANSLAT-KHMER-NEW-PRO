@@ -371,7 +371,7 @@ function handleVideoPickerSelection(){
  const clearlyNotVideo=/^(image|audio|text)\\//.test(fileMime)||fileMime==='application/pdf';
  if(clearlyNotVideo&&!hasVideoExtension){
   status.textContent='ឯកសារដែលបានជ្រើសរើសមិនមែនជាវីដេអូទេ ('+(fileMime||'មិនស្គាល់ប្រភេទ')+')។ សូមជ្រើសរើស MP4។';
-  this.value='';return;
+  videoPicker.value='';return;
  }
  if(!f.size){
   status.textContent='Android មិនអាចអានទំហំឯកសារនេះបានទេ។ សូមបើកកម្មវិធី Files ហើយជ្រើសរើសវីដេអូម្ដងទៀត ឬចម្លងវីដេអូទៅថត Download។';
