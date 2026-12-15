@@ -198,7 +198,7 @@ app.post("/api/video/merge", upload.array("videos",80), async (req,res) => {
       list.push("file '"+p.replace(/'/g,"'\\''")+"'");
     }
     const listPath=path.join(dir,"concat.txt"), output=path.join(dir,"TRANSLAT-KHMER-DUBBED.mp4");
-    await fs.writeFile(listPath,list.join("\\n")+"\\n","utf8");
+    await fs.writeFile(listPath,list.join("\n")+"\n","utf8");
     await runMedia(ffmpegPath,["-y","-f","concat","-safe","0","-i",listPath,"-c:v","libx264","-preset","veryfast","-crf","23","-c:a","aac","-b:a","160k","-movflags","+faststart",output]);
     res.download(output,"TRANSLAT-KHMER-DUBBED.mp4",async()=>{await fs.rm(dir,{recursive:true,force:true}).catch(()=>{});});
   } catch(error) {
