@@ -178,7 +178,7 @@ async function translateVideo(fileOverride=null){
  const backend=(localStorage.getItem('tk_new_pro_backend_url')||DEFAULT_BACKEND_URL).replace(/\\/+$/,'');
  const status=$('videoStatus'),btn=$('videoTranslateBtn');
  if(!file){status.textContent='សូមជ្រើសរើសវីដេអូជាមុន។';return;}
- if(!Number.isFinite($('video').duration)||$('video').duration<=0){status.textContent='វីដេអូមិនទាន់ផ្ទុក Preview រួចទេ។ សូមរង់ចាំបន្តិច ហើយសាកល្បងម្ដងទៀត។';return;}
+ // Translation uses the selected file on the backend; local preview metadata is optional on Android WebView.
  if(!/^https:\\/\\//i.test(backend)){status.textContent='សូមបញ្ចូល Backend URL ត្រឹមត្រូវ។';return;}
  btn.disabled=true;
  $('downloadDubbedLink').hidden=true;
@@ -380,17 +380,25 @@ videoPicker.addEventListener('change',function(){
  $('videoCurrent').textContent='0:00';$('videoDuration').textContent='កំពុងផ្ទុក...';
  status.textContent='បានជ្រើសរើស៖ '+f.name+' ('+(f.size/1024/1024).toFixed(1)+' MB)។ កំពុងបើក Preview...';
  v.load();
+ // Start the backend workflow immediately after selection. Do not wait for loadedmetadata:
+ // some Android document providers/WebViews cannot report local preview duration reliably.
+ startAutoTranslationForSelection(files);
 });
+function startAutoTranslationForSelection(files){
+ const selected=Array.from(files||[]);
+ if(!$('autoTranslateToggle').checked||!selected.length||autoTranslateStartedForFile===selected[0])return;
+ autoTranslateStartedForFile=selected[0];
+ $('videoStatus').textContent='បានទទួលវីដេអូ។ កំពុងចាប់ផ្តើមបកប្រែអូតូ ដោយមិនចាំបាច់រង់ចាំ Preview...';
+ setTimeout(()=>{
+  if($('autoTranslateToggle').checked&&$('videoFile').files?.[0]===selected[0])processVideoQueue(selected);
+ },250);
+}
 $('video').addEventListener('loadedmetadata',()=>{
  const v=$('video');
  $('videoDuration').textContent=fmtTime(v.duration);
  $('videoSeek').max=Number.isFinite(v.duration)?v.duration:100;
- $('videoStatus').textContent='វីដេអូរួចរាល់។ កំពុងចាប់ផ្ដើមជួរបកប្រែអូតូ...';
- const selectedFiles=Array.from($('videoFile').files||[]);
- if($('autoTranslateToggle').checked&&selectedFiles.length&&autoTranslateStartedForFile!==selectedFiles[0]){
-  autoTranslateStartedForFile=selectedFiles[0];
-  setTimeout(()=>{if($('videoFile').files?.[0]===selectedFiles[0])processVideoQueue(selectedFiles);},350);
- }
+ $('videoStatus').textContent='Preview រួចរាល់។';
+ startAutoTranslationForSelection($('videoFile').files);
 });
 $('video').addEventListener('error',()=>{
  const e=$('video').error;
