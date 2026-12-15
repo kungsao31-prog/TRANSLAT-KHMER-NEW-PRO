@@ -169,7 +169,7 @@ app.post("/api/video/split", upload.single("video"), async (req, res) => {
     const duration = Number(JSON.parse(probe).format?.duration);
     if (!Number.isFinite(duration) || duration <= 0) throw new Error("មិនអាចអានរយៈពេលវីដេអូបានទេ។");
     await runMedia(ffmpegPath, ["-y","-i",input,"-map","0","-c","copy","-f","segment","-segment_time",String(seconds),"-reset_timestamps","1","-segment_format","mp4",path.join(dir,"chunk-%04d.mp4")]);
-    const files = (await fs.readdir(dir)).filter(x=>/^chunk-\\d+\\.mp4$/.test(x)).sort();
+    const files = (await fs.readdir(dir)).filter(x=>/^chunk-\d+\.mp4$/.test(x)).sort();
     if (!files.length) throw new Error("មិនអាចកាត់វីដេអូជាកង់បានទេ។");
     const id = crypto.randomUUID();
     splitJobs.set(id,{dir,files,createdAt:Date.now()});
