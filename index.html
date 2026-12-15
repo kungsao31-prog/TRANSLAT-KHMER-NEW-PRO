@@ -68,14 +68,15 @@ header,footer,.bottom-nav{display:none!important}body{min-height:100dvh;overflow
 <p id="status" role="status" aria-live="polite"></p>
 </section>
 <section class="card">
-<h2>🔐 ២. ភ្ជាប់ AI សម្រាប់បកប្រែវីដេអូ</h2>
+<h2>🔐 គ្រប់គ្រង Backend និង Gemini API Keys</h2>
 <label for="apiKey">Gemini API Key (រក្សាទុកនៅ Backend ថ្មី)</label><input id="apiKey" type="password" autocomplete="off" placeholder="កំណត់ GEMINI_API_KEY នៅ Render ប៉ុណ្ណោះ">
 <label for="backendUrl">អាសយដ្ឋានម៉ាស៊ីនបម្រើ (Backend URL)</label><input id="backendUrl" type="text" placeholder="https://your-app.onrender.com">
 <div class="row"><button class="green" onclick="saveKey()">💾 រក្សាទុក</button><button class="gray" onclick="clearKey()">លុប Key</button></div>
-<p id="keyStatus" class="hint">សូមដាក់ URL របស់ Backend ផ្ទាល់ខ្លួនសម្រាប់ TRANSLAT-KHMER-NEW-PRO។ កម្មវិធីមិនភ្ជាប់ទៅ Backend របស់កម្មវិធីចាស់ទេ។</p>
+<p id="keyStatus" class="hint">សុវត្ថិភាព៖ កុំដាក់ API Key ក្នុងកម្មវិធីទូរស័ព្ទ។ សម្រាប់ Key ច្រើន សូមកំណត់ GEMINI_API_KEYS នៅ Render Environment ដោយបំបែក Key នីមួយៗដោយក្បៀស ឬបន្ទាត់ថ្មី។ Backend ជាអ្នករក្សា Key និងប្តូរ Key ពេលជួបកំហុសកំណត់អត្រា។</p>
 </section>
 <section class="card video-card" id="dubbed">
-<h2>🎬 វីដេអូបកប្រែ · DUBBED</h2>
+<h2>🎬 ស្ទូឌីយោបកប្រែវីដេអូ · DUBBED</h2>
+<p class="hint">ដាក់វីដេអូចិន អង់គ្លេស ថៃ វៀតណាម កូរ៉េ ជប៉ុន និងភាសាផ្សេងៗ។ ប្រព័ន្ធកាត់ជាកង់ៗ បង្ហាញវឌ្ឍនភាព រួចបកប្រែ និងបង្កើតសំឡេងខ្មែរតាមលំដាប់ដោយស្វ័យប្រវត្តិ។</p>
 <div class="video-toolbar"><button type="button">✦</button><button type="button">🖌</button><button type="button">◉</button><button type="button">▰</button><button type="button">♫</button></div>
 <div class="video-layout"><div class="video-actions">
 <button type="button" onclick="document.getElementById('videoFile').click()">✦</button>
@@ -89,7 +90,8 @@ header,footer,.bottom-nav{display:none!important}body{min-height:100dvh;overflow
 <div class="visual-editor-hint">ចុចប្រអប់ពណ៌លឿង រួចអូសដើម្បីប្តូរទីតាំង។ អូសចំណុចមូលពណ៌ខៀវនៅជ្រុង ដើម្បីបង្រួម ឬពង្រីក។ ការកែប្រែនេះនឹងប្រើក្នុង MP4 ចុងក្រោយ។</div>
 <div class="visual-editor-actions"><button type="button" class="gray" onclick="resetVisualBoxes()">↺ កំណត់ដើម</button><button type="button" class="green" id="visualEditorContinue" onclick="finishVisualEditing()">✓ បញ្ជាក់ និងបន្ត</button></div>
 </div>
-<label class="pick-video" for="videoFile">📁 ជ្រើសរើសវីដេអូពីទូរស័ព្ទ<input type="file" id="videoFile" accept="video/*,.mp4,.m4v,.mov,.webm,.mkv,.3gp,.avi"></label>
+<label class="pick-video" for="videoFile">📁 ជ្រើសរើសវីដេអូ (អាចជ្រើសច្រើន) ពីទូរស័ព្ទ<input type="file" id="videoFile" multiple accept="video/*,.mp4,.m4v,.mov,.webm,.mkv,.3gp,.avi"></label>
+<div id="videoQueueList" class="hint" style="margin-top:8px">វីដេអូដែលជ្រើសរើស នឹងចូលជួររង់ចាំកាត់ និងបកប្រែតាមលំដាប់។</div>
 <div class="video-timeline"><span id="videoCurrent">0:00</span><input id="videoSeek" type="range" min="0" max="100" value="0"><span id="videoDuration">0:00</span></div>
 </div></div>
 <label for="chunkSeconds">កាត់វីដេអូជាកង់ៗដោយស្វ័យប្រវត្តិ</label>
@@ -171,8 +173,8 @@ function updateVideoProgress(percent,label,note){
  if(label)$('progressLabel').textContent=label;
  if(note)$('progressNote').textContent=note;
 }
-async function translateVideo(){
- const file=$('videoFile').files?.[0];
+async function translateVideo(fileOverride=null){
+ const file=fileOverride||$('videoFile').files?.[0];
  const backend=(localStorage.getItem('tk_new_pro_backend_url')||DEFAULT_BACKEND_URL).replace(/\\/+$/,'');
  const status=$('videoStatus'),btn=$('videoTranslateBtn');
  if(!file){status.textContent='សូមជ្រើសរើសវីដេអូជាមុន។';return;}
@@ -266,10 +268,12 @@ async function translateVideo(){
   // Keep a visible manual fallback for Android browsers that block delayed automatic downloads.
   setTimeout(()=>{try{link.click();}catch(downloadError){console.warn('Automatic MP4 download was blocked; use the visible download link.',downloadError);}},250);
   if($('videoKhmerVoiceToggle').checked)readKhmer($('result').value);
+  return true;
  }catch(error){
   status.textContent='មានបញ្ហា៖ '+(error.message||'ដំណើរការមិនបាន។');
   $('progressLabel').textContent='ដំណើរការមិនបានជោគជ័យ';
   $('progressNote').textContent=error.message||'សូមពិនិត្យ Backend និង Render Logs។';
+  return false;
  }finally{btn.disabled=false;}
 }
 
@@ -331,14 +335,30 @@ function speakResult(){readKhmer($('result').value)}
 function speakVoice(){readKhmer($('voiceText').value)}
 function stopVoice(){if('speechSynthesis'in window)speechSynthesis.cancel()}
 async function copyResult(){const t=$('result').value;if(!t){alert('មិនទាន់មានអត្ថបទទេ');return;}try{await navigator.clipboard.writeText(t);alert('ចម្លងបានជោគជ័យ');}catch(e){$('result').select();document.execCommand('copy');alert('បានចម្លងអត្ថបទ');}}
-// Reliable Android/WebView file selection: preview first, then auto-translate once metadata is ready.
+async function processVideoQueue(files){
+ const list=$('videoQueueList');
+ for(let i=0;i<files.length;i++){
+  const file=files[i];
+  if(list){const rows=Array.from(list.querySelectorAll('[data-queue-index]'));const row=rows[i];if(row)row.textContent='⏳ '+(i+1)+'/'+files.length+' · '+file.name+' · កំពុងដំណើរការ';}
+  $('videoStatus').textContent='វីដេអូទី '+(i+1)+'/'+files.length+'៖ កំពុងកាត់ បកប្រែ និងបង្កើតសំឡេងខ្មែរ...';
+  const ok=await translateVideo(file);
+  if(list){const rows=Array.from(list.querySelectorAll('[data-queue-index]'));const row=rows[i];if(row)row.textContent=(ok?'✅ ':'❌ ')+(i+1)+'/'+files.length+' · '+file.name+(ok?' · រួចរាល់':' · បរាជ័យ — ពិនិត្យសារកំហុសខាងលើ');}
+  if(!ok){$('videoStatus').textContent='ជួររង់ចាំបានផ្អាកនៅវីដេអូទី '+(i+1)+'។ សូមដោះស្រាយកំហុស រួចចុចបកប្រែម្ដងទៀត។';return;}
+ }
+ $('videoStatus').textContent='ជោគជ័យ! វីដេអូទាំង '+files.length+' បានដំណើរការតាមលំដាប់រួចរាល់។';
+}
+
+// Android/WebView file picker: preview the first video, then process the full queue.
 const videoPicker=$('videoFile');
 const videoPickerLabel=document.querySelector('label[for="videoFile"]');
 if(videoPickerLabel){videoPicker.addEventListener('click',()=>{videoPicker.value='';});}
 videoPicker.addEventListener('change',function(){
- const f=this.files&&this.files[0];
+ const files=Array.from(this.files||[]);
+ const f=files[0];
  if(!f)return;
  autoTranslateStartedForFile=null;
+ const queue=$('videoQueueList');
+ if(queue)queue.innerHTML=files.map((file,index)=>'<div data-queue-index="'+index+'" style="padding:6px;margin:4px 0;border:1px solid #42565a;border-radius:8px">⏳ '+(index+1)+'/'+files.length+' · '+file.name+' · រង់ចាំ</div>').join('');
  const status=$('videoStatus'),v=$('video');
  const fileName=String(f.name||'').trim();
  const hasVideoExtension=/\.(mp4|m4v|mov|webm|mkv|3gp|avi)$/i.test(fileName);
@@ -365,11 +385,11 @@ $('video').addEventListener('loadedmetadata',()=>{
  const v=$('video');
  $('videoDuration').textContent=fmtTime(v.duration);
  $('videoSeek').max=Number.isFinite(v.duration)?v.duration:100;
- $('videoStatus').textContent='វីដេអូរួចរាល់។ កំពុងចាប់ផ្ដើមបកប្រែជាភាសាខ្មែរដោយស្វ័យប្រវត្តិ...';
- const selectedFile=$('videoFile').files&&$('videoFile').files[0];
- if($('autoTranslateToggle').checked&&selectedFile&&autoTranslateStartedForFile!==selectedFile){
-  autoTranslateStartedForFile=selectedFile;
-  setTimeout(()=>{if($('videoFile').files&&$('videoFile').files[0]===selectedFile)translateVideo();},350);
+ $('videoStatus').textContent='វីដេអូរួចរាល់។ កំពុងចាប់ផ្ដើមជួរបកប្រែអូតូ...';
+ const selectedFiles=Array.from($('videoFile').files||[]);
+ if($('autoTranslateToggle').checked&&selectedFiles.length&&autoTranslateStartedForFile!==selectedFiles[0]){
+  autoTranslateStartedForFile=selectedFiles[0];
+  setTimeout(()=>{if($('videoFile').files?.[0]===selectedFiles[0])processVideoQueue(selectedFiles);},350);
  }
 });
 $('video').addEventListener('error',()=>{
