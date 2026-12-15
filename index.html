@@ -259,9 +259,11 @@ async function translateVideo(){
   const oldUrl=$('video').dataset.dubbedUrl;if(oldUrl)URL.revokeObjectURL(oldUrl);
   const finalUrl=URL.createObjectURL(finalBlob);$('video').dataset.dubbedUrl=finalUrl;
   $('video').src=finalUrl;$('video').style.display='block';$('previewPlaceholder').style.display='none';$('video').load();
-  const link=$('downloadDubbedLink');link.href=finalUrl;link.hidden=false;
+  const link=$('downloadDubbedLink');link.href=finalUrl;link.download='TRANSLAT-KHMER-DUBBED.mp4';link.hidden=false;
   updateVideoProgress(100,'រួចរាល់ 100%','បានបកប្រែ '+total+' កង់ ហើយបញ្ចូលជាឯកសារ MP4 តែមួយ។');
-  status.textContent='ជោគជ័យ! វីដេអូទាំងមូលបានបកប្រែរួច។ ចុចទាញយក MP4។';
+  status.textContent='ជោគជ័យ! MP4 បានរួចរាល់។ ប្រព័ន្ធកំពុងចាប់ផ្ដើមទាញយកដោយស្វ័យប្រវត្តិ។ បើមិនចាប់ផ្ដើម សូមចុចប៊ូតុង «ទាញយកវីដេអូ MP4» ខាងក្រោម។';
+  // Keep a visible manual fallback for Android browsers that block delayed automatic downloads.
+  setTimeout(()=>{try{link.click();}catch(downloadError){console.warn('Automatic MP4 download was blocked; use the visible download link.',downloadError);}},250);
   if($('videoKhmerVoiceToggle').checked)readKhmer($('result').value);
  }catch(error){
   status.textContent='មានបញ្ហា៖ '+(error.message||'ដំណើរការមិនបាន។');
