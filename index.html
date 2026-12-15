@@ -336,8 +336,16 @@ videoPicker.addEventListener('change',function(){
  const f=this.files&&this.files[0];
  if(!f)return;
  const status=$('videoStatus'),v=$('video');
- if(!f.type.startsWith('video/')&&!/\\.(mp4|m4v|mov|webm|mkv|3gp|avi)$/i.test(f.name)){
-  status.textContent='ឯកសារនេះមិនមែនជាវីដេអូទេ។ សូមជ្រើសរើស MP4 ឬវីដេអូផ្សេងទៀត។';
+ const fileName=String(f.name||'').trim();
+ const hasVideoExtension=/\.(mp4|m4v|mov|webm|mkv|3gp|avi)$/i.test(fileName);
+ const hasVideoMime=String(f.type||'').toLowerCase().startsWith('video/');
+ // Android document providers may return an empty or generic MIME type.
+ if(!hasVideoMime&&!hasVideoExtension){
+  status.textContent='មិនស្គាល់ប្រភេទឯកសារវីដេអូទេ ('+(f.type||'គ្មាន MIME')+')។ សូមជ្រើសរើសឯកសារ MP4។';
+  this.value='';return;
+ }
+ if(!f.size){
+  status.textContent='ឯកសារដែលបានជ្រើសរើសទទេ ឬមិនអាចអានបាន។ សូមជ្រើសរើសម្ដងទៀត។';
   this.value='';return;
  }
  if(v.dataset.sourceUrl)URL.revokeObjectURL(v.dataset.sourceUrl);
