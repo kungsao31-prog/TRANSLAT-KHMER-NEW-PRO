@@ -136,7 +136,15 @@ let autoTranslateStartedForFile=null;
 loadSettings();
 async function translateText(){
  const input=$('original').value.trim(),lang=$('source').value,status=$('status'),btn=$('translateBtn');
- if(!input){status.textContent='សូមបញ្ចូលអត្ថបទជាមុន។';return;}
+ if(!input){
+  const selectedVideo=$('videoFile')?.files?.[0] || $('video')?.dataset?.sourceFile;
+  if(selectedVideo){
+   status.textContent='មិនចាំបាច់បញ្ចូលអត្ថបទដោយដៃទេ។ កំពុងចាប់សំឡេង និងបកប្រែពីវីដេអូដោយស្វ័យប្រវត្តិ...';
+   if(typeof translateVideo==='function') return translateVideo();
+  }
+  status.textContent='សូមបញ្ចូលអត្ថបទ ឬជ្រើសរើសវីដេអូជាមុន។';
+  return;
+ }
  if(lang==='km'){$('result').value=input;status.textContent='បានចម្លងអត្ថបទខ្មែរ។';return;}
  btn.disabled=true;status.textContent='កំពុងបកប្រែ...';
  try{
