@@ -40,6 +40,33 @@ const ai = () => {
   return new GoogleGenAI({ apiKey: API_KEY });
 };
 
+function parseGeminiJsonObject(rawText) {
+  const source = String(rawText || "").replace(/^\uFEFF/, "").trim();
+  if (!source) throw new Error("Gemini មិនបានផ្ញើ JSON ទេ។");
+  for (let start = 0; start < source.length; start++) {
+    if (source[start] !== "{") continue;
+    let depth = 0, quoted = false, escaped = false;
+    for (let i = start; i < source.length; i++) {
+      const ch = source[i];
+      if (quoted) {
+        if (escaped) escaped = false;
+        else if (ch === "\\") escaped = true;
+        else if (ch === '"') quoted = false;
+        continue;
+      }
+      if (ch === '"') { quoted = true; continue; }
+      if (ch === "{") depth++;
+      else if (ch === "}" && --depth === 0) {
+        try {
+          const value = JSON.parse(source.slice(start, i + 1));
+          if (value && !Array.isArray(value) && typeof value === "object") return value;
+        } catch (_) { break; }
+      }
+    }
+  }
+  throw new Error("Gemini បានផ្ញើ JSON មិនត្រឹមត្រូវ៖ " + source.slice(0, 180));
+}
+
 function isTemporaryAiError(error) {
   const status = Number(error?.status || error?.code || error?.response?.status);
   const message = String(error?.message || "").toLowerCase();
