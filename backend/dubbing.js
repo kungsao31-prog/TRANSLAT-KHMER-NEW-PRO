@@ -17,6 +17,52 @@ const MAX_SEGMENTS = 80;
 const JOB_TTL_MS = 30 * 60 * 1000;
 const KHMER_FONT = process.env.KHMER_FONT_PATH || "/usr/share/fonts/truetype/noto/NotoSansKhmer-Regular.ttf";
 
+// Gemini Free Tier TTS is limited to a small number of requests per minute.
+// Serialize requests across all dubbing jobs and leave a safe gap between starts.
+const TTS_MIN_INTERVAL_MS = Math.max(20000, Number(process.env.GEMINI_TTS_MIN_INTERVAL_MS) || 22000);
+let ttsQueue = Promise.resolve();
+let lastTtsStartedAt = 0;
+
+function retryDelayFromError(error) {
+  const message = String(error?.message || "");
+  const match = message.match(/retry in ([0-9.]+)s/i) ||
+    message.match(/retryDelay["']?\\s*[:=]\\s*["']?([0-9.]+)s/i);
+  if (match) return Math.max(1000, Math.ceil(Number(match[1]) * 1000) + 1500);
+  const header = Number(error?.retryAfter);
+  return Number.isFinite(header) && header > 0 ? Math.ceil(header * 1000) : 60000;
+}
+
+function enqueueTts(text, apiKey, outputPath, voiceName, job, index, total) {
+  const task = ttsQueue.then(async () => {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const waitMs = Math.max(0, lastTtsStartedAt + TTS_MIN_INTERVAL_MS - Date.now());
+      if (waitMs > 0) {
+        update(job, {
+          stage: "កំពុងរង់ចាំកូតាសំឡេង " + (index + 1) + "/" + total,
+          progress: 5 + Math.round((index / total) * 75)
+        });
+        await new Promise(resolve => setTimeout(resolve, waitMs));
+      }
+      lastTtsStartedAt = Date.now();
+      try {
+        return await makeSpeech(text, apiKey, outputPath, voiceName);
+      } catch (error) {
+        const status = Number(error?.status || error?.code) || Number(String(error?.message || "").match(/Gemini TTS \\((\\d+)\\)/)?.[1]);
+        if (status !== 429 || attempt === 3) throw error;
+        const retryMs = Math.max(TTS_MIN_INTERVAL_MS, retryDelayFromError(error));
+        update(job, {
+          stage: "Gemini TTS កំណត់កូតា — រង់ចាំ " + Math.ceil(retryMs / 1000) + " វិនាទី",
+          progress: 5 + Math.round((index / total) * 75)
+        });
+        await new Promise(resolve => setTimeout(resolve, retryMs));
+      }
+    }
+  });
+  ttsQueue = task.catch(() => {});
+  return task;
+}
+
+
 function run(command, args) {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, { stdio: ["ignore", "pipe", "pipe"] });
@@ -126,7 +172,7 @@ async function runJob(job, videoBuffer, segments, visualTexts, apiKey) {
     for (let i = 0; i < clean.length; i++) {
       const audioFile = path.join(dir, "voice-" + i + ".wav");
       const assignment = voices.get(clean[i].speakerId) || { voice: FALLBACK_VOICE };
-      await makeSpeech(clean[i].text, apiKey, audioFile, assignment.voice);
+      await enqueueTts(clean[i].text, apiKey, audioFile, assignment.voice, job, i, clean.length);
       audioFiles.push(audioFile);
       update(job, {
         progress: 5 + Math.round(((i + 1) / clean.length) * 75),
