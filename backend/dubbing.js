@@ -26,7 +26,7 @@ let lastTtsStartedAt = 0;
 function retryDelayFromError(error) {
   const message = String(error?.message || "");
   const match = message.match(/retry in ([0-9.]+)s/i) ||
-    message.match(/retryDelay["']?\\s*[:=]\\s*["']?([0-9.]+)s/i);
+    message.match(/retryDelay["']?\s*[:=]\s*["']?([0-9.]+)s/i);
   if (match) return Math.max(1000, Math.ceil(Number(match[1]) * 1000) + 1500);
   const header = Number(error?.retryAfter);
   return Number.isFinite(header) && header > 0 ? Math.ceil(header * 1000) : 60000;
@@ -47,7 +47,7 @@ function enqueueTts(text, apiKey, outputPath, voiceName, job, index, total) {
       try {
         return await makeSpeech(text, apiKey, outputPath, voiceName);
       } catch (error) {
-        const status = Number(error?.status || error?.code) || Number(String(error?.message || "").match(/Gemini TTS \\((\\d+)\\)/)?.[1]);
+        const status = Number(error?.status || error?.code) || Number(String(error?.message || "").match(/Gemini TTS \((\d+)\)/)?.[1]);
         if (status !== 429 || attempt === 3) throw error;
         const retryMs = Math.max(TTS_MIN_INTERVAL_MS, retryDelayFromError(error));
         update(job, {
