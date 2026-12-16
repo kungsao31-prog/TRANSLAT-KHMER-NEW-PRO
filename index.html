@@ -76,7 +76,7 @@ header,footer,.bottom-nav{display:none!important}body{min-height:100dvh;overflow
 </section>
 <section class="card video-card" id="dubbed">
 <h2>🎬 ស្ទូឌីយោបកប្រែវីដេអូ · DUBBED</h2>
-<p class="hint">ដាក់វីដេអូចិន អង់គ្លេស ថៃ វៀតណាម កូរ៉េ ជប៉ុន និងភាសាផ្សេងៗ។ ប្រព័ន្ធកាត់ជាកង់ៗ បង្ហាញវឌ្ឍនភាព រួចបកប្រែ និងបង្កើតសំឡេងខ្មែរតាមលំដាប់ដោយស្វ័យប្រវត្តិ។</p>
+<p class="hint">ដាក់វីដេអូចិន អង់គ្លេស ថៃ វៀតណាម កូរ៉េ ជប៉ុន និងភាសាផ្សេងៗ។ ប្រព័ន្ធកាត់ ៣០ វិនាទី/កង់ បកប្រែអូតូ ចែកសំឡេងប្រុស/ស្រីតាមតួអង្គ ព្រិលអក្សរចិន និងដាក់អក្សរខ្មែរ រួចបញ្ចូលជា MP4។</p>
 <div class="video-toolbar"><button type="button">✦</button><button type="button">🖌</button><button type="button">◉</button><button type="button">▰</button><button type="button">♫</button></div>
 <div class="video-layout"><div class="video-actions">
 <button type="button" onclick="document.getElementById('videoFile').click()">✦</button>
@@ -95,7 +95,7 @@ header,footer,.bottom-nav{display:none!important}body{min-height:100dvh;overflow
 <div class="video-timeline"><span id="videoCurrent">0:00</span><input id="videoSeek" type="range" min="0" max="100" value="0"><span id="videoDuration">0:00</span></div>
 </div></div>
 <label for="chunkSeconds">កាត់វីដេអូជាកង់ៗដោយស្វ័យប្រវត្តិ</label>
-<select id="chunkSeconds"><option value="60">១ នាទី / កង់</option><option value="120" selected>២ នាទី / កង់</option><option value="180">៣ នាទី / កង់</option><option value="300">៥ នាទី / កង់</option><option value="600">១០ នាទី / កង់</option></select>
+<select id="chunkSeconds"><option value="30" selected>៣០ វិនាទី / កង់</option><option value="60">១ នាទី / កង់</option><option value="120">២ នាទី / កង់</option><option value="180">៣ នាទី / កង់</option><option value="300">៥ នាទី / កង់</option><option value="600">១០ នាទី / កង់</option></select>
 <div id="chunkList" class="hint" style="margin-top:10px;line-height:1.8">កង់វីដេអូដែលកាត់បាន នឹងបង្ហាញនៅទីនេះ។</div>
 <button id="videoTranslateBtn" class="video-run" type="button" onclick="translateVideo()">🌐 បកប្រែសំឡេងវីដេអូជាខ្មែរ</button>
 <a id="downloadDubbedLink" hidden download="TRANSLAT-KHMER-DUBBED.mp4" style="display:block;text-align:center;margin-top:10px;padding:13px;border-radius:14px;background:#16c7a9;color:#062b27;font-weight:800;text-decoration:none">⬇️ ទាញយកវីដេអូ MP4 មានសំឡេងខ្មែរ</a>
@@ -175,11 +175,11 @@ function updateVideoProgress(percent,label,note){
 }
 async function translateVideo(fileOverride=null){
  const file=fileOverride||$('videoFile').files?.[0];
- const backend=(localStorage.getItem('tk_new_pro_backend_url')||DEFAULT_BACKEND_URL).replace(/\\/+$/,'');
+ const backend=(localStorage.getItem('tk_new_pro_backend_url')||DEFAULT_BACKEND_URL).replace(/\/+$/,'');
  const status=$('videoStatus'),btn=$('videoTranslateBtn');
  if(!file){status.textContent='សូមជ្រើសរើសវីដេអូជាមុន។';return;}
  // Translation uses the selected file on the backend; local preview metadata is optional on Android WebView.
- if(!/^https:\\/\\//i.test(backend)){status.textContent='សូមបញ្ចូល Backend URL ត្រឹមត្រូវ។';return;}
+ if(!/^https:\/\//i.test(backend)){status.textContent='សូមបញ្ចូល Backend URL ត្រឹមត្រូវ។';return;}
  btn.disabled=true;
  $('downloadDubbedLink').hidden=true;
  $('chunkList').textContent='កំពុងកាត់វីដេអូជាកង់ៗ...';
@@ -365,10 +365,10 @@ function handleVideoPickerSelection(){
  const status=$('videoStatus'),v=$('video');
  const fileName=String(f.name||'').trim();
  const fileMime=String(f.type||'').toLowerCase();
- const hasVideoExtension=/\\.(mp4|m4v|mov|webm|mkv|3gp|avi|mpeg|mpg)$/i.test(fileName);
+ const hasVideoExtension=/\.(mp4|m4v|mov|webm|mkv|3gp|avi|mpeg|mpg)$/i.test(fileName);
  const hasVideoMime=fileMime.startsWith('video/');
  // Android document providers can report application/octet-stream or empty MIME for valid videos.
- const clearlyNotVideo=/^(image|audio|text)\\//.test(fileMime)||fileMime==='application/pdf';
+ const clearlyNotVideo=/^(image|audio|text)\//.test(fileMime)||fileMime==='application/pdf';
  if(clearlyNotVideo&&!hasVideoExtension){
   status.textContent='ឯកសារដែលបានជ្រើសរើសមិនមែនជាវីដេអូទេ ('+(fileMime||'មិនស្គាល់ប្រភេទ')+')។ សូមជ្រើសរើស MP4។';
   videoPicker.value='';return;
