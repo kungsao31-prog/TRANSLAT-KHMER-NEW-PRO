@@ -61,6 +61,7 @@ async function withAiRetry(operation, label) {
   }
 }
 
+app.get("/", (_req, res) => res.json({ ok: true, app: "TRANSLAT-KHMER-NEW-PRO", service: "new-independent-backend", message: "Backend API is running", health: "/api/health" }));
 app.get("/health", (_req, res) => res.json({ ok: true, app: "TRANSLAT-KHMER-NEW-PRO", service: "new-independent-backend" }));
 app.get("/api/health", (_req, res) => res.json({ ok: true, status: "ok", app: "TRANSLAT-KHMER-NEW-PRO", service: "new-independent-backend", geminiConfigured: Boolean(API_KEY), model: MODEL }));
 
