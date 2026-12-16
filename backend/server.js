@@ -17,7 +17,7 @@ const app = express();
 const PORT = Number(process.env.PORT || 10000);
 const API_KEY = process.env.GEMINI_API_KEY;
 const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
-const MAX_VIDEO_MB = Number(process.env.MAX_VIDEO_MB || 80);
+const MAX_VIDEO_MB = Math.max(95, Number(process.env.MAX_VIDEO_MB || 95));
 const allowedOrigins = (process.env.ALLOWED_ORIGINS || "").split(",").map(x => x.trim()).filter(Boolean);
 
 app.disable("x-powered-by");
