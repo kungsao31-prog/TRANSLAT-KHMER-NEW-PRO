@@ -132,7 +132,7 @@ Use seconds for timing. Preserve speaker IDs. Visual text boxes must tightly cov
         config: { responseMimeType: "application/json" }
       }), "Gemini video translation");
       const raw = result.text || "";
-      const parsed = JSON.parse(raw.replace(/^```json\s*|\s*```$/g, "").trim());
+      const parsed = parseGeminiJsonObject(raw);
       const segments = Array.isArray(parsed.segments) ? parsed.segments.map(s => ({
         start: Math.max(0, Number(s.start) || 0),
         end: Math.max(0, Number(s.end) || 0),
