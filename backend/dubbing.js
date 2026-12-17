@@ -202,7 +202,11 @@ async function runJob(job, videoBuffer, segments, visualTexts, apiKey) {
       height: Math.max(0, Math.min(1, Number(v.height) || 0)),
       text: String(v.translation || "").trim()
     })).filter(v => v.text && v.end > v.start && v.width > 0 && v.height > 0).slice(0, 120);
-    if (visual.length) {
+    const spoken = clean.map((s, i) => ({
+      start: s.start, end: Math.max(s.start + 0.25, Math.min(duration, s.end)),
+      text: s.text, index: i
+    })).filter(s => s.end > s.start).slice(0, MAX_SEGMENTS);
+    if (visual.length || spoken.length) {
       const fontExists = await fs.access(KHMER_FONT).then(() => true).catch(() => false);
       if (!fontExists) throw new Error("មិនទាន់មានពុម្ពអក្សរខ្មែរនៅលើ Render ទេ។ សូមដំឡើង Noto Sans Khmer ឬកំណត់ KHMER_FONT_PATH។");
       const esc = value => String(value).replace(/\\/g, "\\\\").replace(/:/g, "\\:").replace(/'/g, "\\'").replace(/%/g, "\\%");
@@ -216,20 +220,31 @@ async function runJob(job, videoBuffer, segments, visualTexts, apiKey) {
         const w = "max(2,trunc(iw*" + v.width + "/2)*2)";
         const h = "max(2,trunc(ih*" + v.height + "/2)*2)";
         const base = "vbase" + i, crop = "vcrop" + i, blurred = "vblur" + i;
-        const overlaid = "voverlay" + i, output = i === visual.length - 1 ? "vout" : "vstep" + i;
+        const overlaid = "voverlay" + i, output = "vvisual" + i;
         filters.push("[" + currentVideo + "]split=2[" + base + "][" + crop + "]");
         filters.push("[" + crop + "]crop=w='" + w + "':h='" + h + "':x='" + x + "':y='" + y + "',boxblur=12:2[" + blurred + "]");
         filters.push("[" + base + "][" + blurred + "]overlay=x='" + x + "':y='" + y + "':enable='between(t," + v.start.toFixed(3) + "," + v.end.toFixed(3) + ")'[" + overlaid + "]");
         filters.push("[" + overlaid + "]drawtext=fontfile='" + esc(KHMER_FONT) + "':textfile='" + esc(textFile) + "':fontcolor=white:fontsize='max(16,ih*0.035)':x=" + x + "+8:y=" + y + "+max(0,(" + h + "-text_h)/2):box=0:enable='between(t," + v.start.toFixed(3) + "," + v.end.toFixed(3) + ")'[" + output + "]");
         currentVideo = output;
       }
+      for (let i = 0; i < spoken.length; i++) {
+        const s = spoken[i];
+        const textFile = path.join(dir, "spoken-" + i + ".txt");
+        await fs.writeFile(textFile, s.text, "utf8");
+        const output = "vspoken" + i;
+        filters.push("[" + currentVideo + "]drawtext=fontfile='" + esc(KHMER_FONT) + "':textfile='" + esc(textFile) + "':fontcolor=white:fontsize='max(20,ih*0.032)':borderw=2:bordercolor=black:box=1:boxcolor=black@0.48:boxborderw=10:x=(w-text_w)/2:y=h*0.80:enable='between(t," + s.start.toFixed(3) + "," + s.end.toFixed(3) + ")'[" + output + "]");
+        currentVideo = output;
+      }
+      filters.push("[" + currentVideo + "]null[vfinal]");
+    } else {
+      filters.push("[0:v]null[vfinal]");
     }
     args.push(
       "-filter_complex", filters.join(";"),
-      "-map", visual.length ? "[vout]" : "0:v:0",
+      "-map", "[vfinal]",
       "-map", "[aout]",
-      "-c:v", visual.length ? "libx264" : "copy",
-      ...(visual.length ? ["-preset", "veryfast", "-crf", "22"] : []),
+      "-c:v", "libx264",
+      "-preset", "veryfast", "-crf", "22",
       "-c:a", "aac",
       "-b:a", "192k",
       "-t", duration.toFixed(3),
