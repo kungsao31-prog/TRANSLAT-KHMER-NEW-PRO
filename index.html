@@ -359,7 +359,8 @@ async function processVideoQueue(files){
 // Android/WebView file picker: preview the first video, then process the full queue.
 const videoPicker=$('videoFile');
 const videoPickerLabel=document.querySelector('label[for="videoFile"]');
-if(videoPickerLabel){videoPicker.addEventListener('click',()=>{videoPicker.value='';videoPicker.dataset.handledSelection='';});}
+// Do not clear the file input on click: Android WebView may cancel the native document picker.
+// The change handler below accepts each completed selection and prevents duplicate processing.
 function handleVideoPickerSelection(){
  const files=Array.from(videoPicker.files||[]);
  const f=files[0];
